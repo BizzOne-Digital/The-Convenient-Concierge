@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Mail, MapPin, Phone } from 'lucide-react'
-import { business, navLinks, serviceAreas, services } from '@/lib/content'
+import { navLinks, serviceAreas, services } from '@/lib/content'
 import { ButtonLink } from '@/components/ui/button'
 import { CityRoutes } from '@/components/ui/city-routes'
 import { SocialLinks } from '@/components/ui/icons'
@@ -57,11 +57,6 @@ export function SiteFooter({ phone, email }: { phone: string; email: string }) {
                   </Link>
                 </li>
               ))}
-              <li>
-                <a href={business.movingChecklistUrl} className="text-[0.9375rem] text-white/75 transition-colors hover:text-white">
-                  Moving Checklist (PDF)
-                </a>
-              </li>
             </ul>
           </div>
 

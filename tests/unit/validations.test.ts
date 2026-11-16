@@ -28,26 +28,48 @@ describe('booking validation', () => {
     expect(r.data?.email).toBe('jane@example.com')
   })
 
+  const move = {
+    ...base,
+    form: 'full',
+    serviceType: 'moving',
+    description: '',
+    preferredDate: tomorrow,
+    pickupAddress: '1 King St W',
+    pickupAccess: 'Stairs only',
+    pickupParking: 'Not sure yet',
+    destinationAddress: '2 Queen St W',
+    destinationAccess: 'Elevator available',
+    destinationParking: 'Parking at the door or loading dock',
+    packing: 'Not sure yet',
+    inventory: JSON.stringify({ rooms: [{ room: 'Bedroom 1', items: [{ name: 'Queen bed', qty: 1, assembly: true }] }], boxes: 10, bins: 0, wardrobeBoxes: 0 }),
+    assembly: 'yes',
+  }
+
   it('requires the moving details for full moving requests, but not the free-text note', () => {
     const r = bookingSchema.safeParse({ ...base, form: 'full', serviceType: 'moving', description: '' })
     expect(r.success).toBe(false)
     expect(new Set(r.error!.issues.map((i) => i.path[0]))).toEqual(
-      new Set(['preferredDate', 'pickupAddress', 'destinationAddress', 'accessDetails', 'itemDetails', 'packing']),
+      new Set(['preferredDate', 'pickupAddress', 'pickupAccess', 'pickupParking', 'destinationAddress', 'destinationAccess', 'destinationParking', 'packing', 'inventory', 'assembly']),
     )
-    const ok = bookingSchema.safeParse({
-      ...base,
-      form: 'full',
-      serviceType: 'moving',
-      description: '',
-      preferredDate: tomorrow,
-      pickupAddress: '1 King St W',
-      destinationAddress: '2 Queen St W',
-      accessDetails: 'Elevator at both',
-      itemDetails: 'Queen bed, sofa',
-      packing: 'Not sure yet',
-    })
+    const ok = bookingSchema.safeParse(move)
     expect(ok.success).toBe(true)
-    expect(bookingSchema.safeParse({ ...ok.data, packing: 'Bubble wrap everything' }).success).toBe(false)
+    expect(ok.data?.inventory.rooms[0]?.items[0]).toEqual({ name: 'Queen bed', qty: 1, assembly: true })
+    expect(bookingSchema.safeParse({ ...move, packing: 'Bubble wrap everything' }).success).toBe(false)
+    expect(bookingSchema.safeParse({ ...move, pickupParking: 'Helicopter pad' }).success).toBe(false)
+  })
+
+  it('accepts a few boxes only, and rejects malformed inventories', () => {
+    const boxesOnly = JSON.stringify({ rooms: [], boxes: 4, bins: 0, wardrobeBoxes: 0 })
+    expect(bookingSchema.safeParse({ ...move, inventory: boxesOnly, assembly: 'no' }).success).toBe(true)
+    for (const inventory of ['not json', JSON.stringify({ rooms: [{ room: 'Kitchen', items: [{ name: 'Stove', qty: 0 }] }] }), JSON.stringify({ rooms: 'x' })])
+      expect(bookingSchema.safeParse({ ...move, inventory }).success, inventory).toBe(false)
+  })
+
+  it('asks which items need disassembly or reassembly when the answer is yes', () => {
+    const noFlags = JSON.stringify({ rooms: [{ room: 'Bedroom 1', items: [{ name: 'Queen bed', qty: 1 }] }], boxes: 0, bins: 0, wardrobeBoxes: 0 })
+    const r = bookingSchema.safeParse({ ...move, inventory: noFlags })
+    expect(r.error?.issues.map((i) => i.path[0])).toEqual(['assembly'])
+    expect(bookingSchema.safeParse({ ...move, inventory: noFlags, assemblyNotes: 'The IKEA wardrobe' }).success).toBe(true)
   })
 
   it('requires a location for full tasks requests', () => {

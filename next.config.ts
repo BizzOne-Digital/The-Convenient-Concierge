@@ -52,7 +52,9 @@ const legacyRedirects: [string, string][] = [
   ['/order-forms-standard-service/grocery-form-ss', quote('tasks')],
   ['/order-forms-es/any-store-es', quote('tasks')],
   ['/order-forms-es/grocery-form-es', quote('tasks')],
-  ['/wp-content/uploads/2022/03/1.TCC-Moving-Checklist.pdf', '/documents/tcc-moving-checklist.pdf'],
+  // The PDF checklist was replaced by the online inventory in the moving quote form.
+  ['/wp-content/uploads/2022/03/1.TCC-Moving-Checklist.pdf', quote('moving')],
+  ['/documents/tcc-moving-checklist.pdf', quote('moving')],
 ]
 
 const nextConfig: NextConfig = {

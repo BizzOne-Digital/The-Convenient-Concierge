@@ -7,7 +7,7 @@ import { AdminForm, ConfirmButton, SubmitButton, adminInput } from '@/components
 import { deleteBookingAction, setBookingStatusAction } from '@/app/admin/actions'
 import { connectDB } from '@/lib/mongodb'
 import { serviceByType } from '@/lib/content'
-import { inquiryFieldLabels } from '@/lib/inquiries'
+import { inquiryDetails } from '@/lib/inquiries'
 import { BookingInquiry, bookingStatuses } from '@/models'
 
 export const metadata = { title: 'Booking request' }
@@ -19,17 +19,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
   const b = await BookingInquiry.findById(id).lean()
   if (!b) notFound()
 
-  const l = inquiryFieldLabels(b.serviceType)
-  const rows: [string, string | undefined | null][] = [
-    ['Service', serviceByType(b.serviceType)?.name ?? 'General enquiry'],
-    ['Preferred date', b.preferredDate ? new Date(b.preferredDate).toLocaleDateString('en-CA', { dateStyle: 'full' }) : null],
-    [l.pickupAddress, b.pickupAddress],
-    [l.destinationAddress, b.destinationAddress],
-    ['Property type', b.propertyType],
-    ['Stairs / elevator', b.accessDetails],
-    ['Packing', b.packing],
-    [l.itemDetails, b.itemDetails],
-  ]
+  const rows: [string, string, boolean?][] = [['Service', serviceByType(b.serviceType)?.name ?? 'General enquiry'], ...inquiryDetails(b as Parameters<typeof inquiryDetails>[0])]
   const setStatus = setBookingStatusAction.bind(null, id)
   const remove = deleteBookingAction.bind(null, id)
 
@@ -46,14 +36,12 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
         <Panel className="p-6">
           <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-            {rows
-              .filter(([, v]) => v)
-              .map(([k, v]) => (
-                <div key={k}>
+            {rows.map(([k, v, wide]) => (
+                <div key={k} className={wide ? 'sm:col-span-2' : ''}>
                   <dt className="text-xs font-semibold uppercase tracking-wider text-muted">{k}</dt>
                   <dd className="mt-1 whitespace-pre-line">{v}</dd>
                 </div>
-              ))}
+            ))}
           </dl>
           <div className="mt-6 border-t border-[#efe8e2] pt-6">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">{b.serviceType === 'general' ? 'Message' : 'Description'}</h2>
@@ -61,7 +49,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
           </div>
           {b.attachmentUrl && (
             <a href={b.attachmentUrl} className="mt-6 inline-flex items-center gap-2 rounded-lg border border-[#e3dad3] px-4 py-2.5 text-sm font-semibold hover:bg-cream">
-              <Download aria-hidden className="size-4" /> Download attachment (moving checklist)
+              <Download aria-hidden className="size-4" /> Download attachment (PDF checklist)
             </a>
           )}
           {b.photoUrls?.length > 0 && (

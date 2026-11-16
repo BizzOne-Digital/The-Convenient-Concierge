@@ -13,7 +13,6 @@ export const business = {
     { label: 'Facebook', href: 'https://www.facebook.com/The-Convenient-Concierge-105434161244397/' },
     { label: 'Instagram', href: 'https://www.instagram.com/theconvenientconcierge/' },
   ],
-  movingChecklistUrl: '/documents/tcc-moving-checklist.pdf',
 } as const
 
 export const serviceAreas = [
@@ -282,7 +281,7 @@ export const defaultFaqs = [
   {
     question: 'How do I request a delivery or moving quote?',
     answer:
-      'Use our booking request form and choose Moving, Pick-up & Delivery, or Tasks & Errands. For moves, please download, fill in and attach our moving checklist. You can also call 647-457-5252 or email info@theconvenientconcierge.ca.',
+      'Use our booking request form and choose Moving, Pick-up & Delivery, or Tasks & Errands. For moves, the form includes a room-by-room inventory of what you are moving. You can also call 647-457-5252 or email info@theconvenientconcierge.ca.',
   },
   {
     question: 'Do you publish fixed service prices?',

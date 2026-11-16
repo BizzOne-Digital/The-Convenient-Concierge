@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowRight, Check, Download, Info, Phone } from 'lucide-react'
+import { ArrowRight, Check, Info, Phone } from 'lucide-react'
 import { PageHero } from '@/components/layout/page-hero'
 import { BookingCTA } from '@/components/sections/booking-cta'
 import { ArrowLink, ButtonLink } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { ServiceIcon } from '@/components/ui/icons'
 import { JsonLd } from '@/components/ui/json-ld'
 import { Reveal } from '@/components/ui/reveal'
 import { SafeImage } from '@/components/ui/safe-image'
-import { business, getService, serviceAreas, services } from '@/lib/content'
+import { getService, serviceAreas, services } from '@/lib/content'
 import { getSiteSettings } from '@/lib/data'
 import { pageMetadata, serviceJsonLd } from '@/lib/seo'
 
@@ -128,13 +128,13 @@ export default async function ServicePage({ params }: Props) {
                     <div>
                       <h2 className="font-semibold">Before your move</h2>
                       <p className="mt-2 text-muted">
-                        Please download our moving checklist, fill it in and attach it to your request so we can plan your move accurately.{' '}
-                        <strong className="font-semibold text-text">{s.notice} Let us know which items need it.</strong>
+                        Our quote form includes a room-by-room inventory, so you can list exactly what is moving and we can plan your move accurately.{' '}
+                        <strong className="font-semibold text-text">{s.notice} The form asks which items need it.</strong>
                       </p>
-                      <a href={business.movingChecklistUrl} download className="mt-5 inline-flex items-center gap-2 font-semibold text-red underline-offset-4 hover:underline">
-                        <Download aria-hidden className="size-4" />
-                        Download Moving Checklist (PDF, 165 KB)
-                      </a>
+                      <Link href="/booking?service=moving" className="mt-5 inline-flex items-center gap-2 font-semibold text-red underline-offset-4 hover:underline">
+                        Start your moving quote
+                        <ArrowRight aria-hidden className="size-4" />
+                      </Link>
                     </div>
                   </div>
                 </div>

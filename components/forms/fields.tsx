@@ -91,5 +91,6 @@ export async function postForm(endpoint: string, fd: FormData): Promise<SubmitSt
 
 export function focusFirstError(form: HTMLFormElement | null, errors: FieldErrors) {
   const first = Object.keys(errors)[0]
-  if (first) (form?.querySelector(`[name="${first}"]`) as HTMLElement | null)?.focus()
+  // Hidden fields (e.g. the inventory JSON) can't take focus, so fall back to the element with that id.
+  if (first) (form?.querySelector<HTMLElement>(`[name="${first}"]:not([type=hidden])`) ?? form?.querySelector<HTMLElement>(`#${first}`))?.focus()
 }

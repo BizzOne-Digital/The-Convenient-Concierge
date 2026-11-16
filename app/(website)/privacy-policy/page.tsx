@@ -5,10 +5,11 @@ import { pageMetadata } from '@/lib/seo'
 export const metadata = pageMetadata({
   title: 'Privacy Policy',
   description:
-    'How The Convenient Concierge MJM3 Inc. collects, uses, discloses, safeguards and retains personal information provided through our website and services.',
+    'How MJM 3 Inc., operating as The Convenient Concierge, collects, uses, discloses, safeguards and retains personal information provided through our website and services.',
   path: '/privacy-policy',
 })
 
+// Legal name confirmed by the client 2026-11-17: MJM 3 Inc., operating as The Convenient Concierge.
 // Client-supplied wording (2026-11-13), proposed and subject to confirming data-handling practices before publication.
 // Headings are shown in sentence case. Added 2026-11-14 to reflect the site's actual data handling: private uploads (s4),
 // provider types (s6), encryption and U.S. storage (s7), no analytics/tracking (s9).
@@ -17,7 +18,7 @@ const EFFECTIVE_DATE = 'Proposed Effective Date: November 12, 2026'
 const policy = `
 ## 1. Introduction
 
-The Convenient Concierge MJM3 Inc. (“we,” “us,” or “our”) respects your privacy and is committed to protecting the personal information you provide when using our website or services.
+MJM 3 Inc., operating as The Convenient Concierge (“we,” “us,” or “our”) respects your privacy and is committed to protecting the personal information you provide when using our website or services.
 
 This Privacy Policy explains how we collect, use, disclose, safeguard and retain personal information.
 
@@ -121,7 +122,7 @@ The latest version will be made available on our website with its effective date
 
 ## 14. Contact us
 
-**The Convenient Concierge MJM3 Inc.**
+**MJM 3 Inc., operating as The Convenient Concierge**
 
 Privacy Contact: Marc Williams
 
@@ -138,7 +139,7 @@ export default function PrivacyPolicyPage() {
       <PageHero
         eyebrow={EFFECTIVE_DATE}
         title="Privacy Policy"
-        lead="The Convenient Concierge MJM3 Inc."
+        lead="MJM 3 Inc., operating as The Convenient Concierge"
         image="/images/photos/toronto-skyline-sunset.jpg"
         crumbs={[{ name: 'Privacy Policy', path: '/privacy-policy' }]}
       />

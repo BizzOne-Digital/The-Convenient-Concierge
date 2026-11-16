@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isAllowedAttachment,
   isAllowedImage,
   isAllowedImageUrl,
   isLegacyUploadUrl,
@@ -28,10 +27,6 @@ describe('MIME sniffing (real content, not declared type)', () => {
     expect(isAllowedImage(sniffFileType(b('MZ\x90\x00')))).toBe(false)
     expect(isAllowedImage(sniffFileType(Buffer.alloc(0)))).toBe(false)
     expect(isAllowedImage(sniffFileType(b('%PDF-1.7')))).toBe(false)
-  })
-  it('allows PDFs only as booking attachments', () => {
-    expect(isAllowedAttachment(sniffFileType(b('%PDF-1.7')))).toBe(true)
-    expect(isAllowedAttachment(sniffFileType(SVG))).toBe(false)
   })
 })
 

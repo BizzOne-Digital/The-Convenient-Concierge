@@ -15,7 +15,8 @@ test('services pages list the preserved services and limitation', async ({ page 
   await page.goto('/services/moving')
   await expect(page.getByText('Furniture assembly and disassembly', { exact: true })).toBeVisible()
   await expect(page.getByText(/do not offer/i)).toHaveCount(0)
-  await expect(page.getByRole('link', { name: /Download Moving Checklist/ })).toHaveAttribute('href', '/documents/tcc-moving-checklist.pdf')
+  await expect(page.getByRole('link', { name: /Start your moving quote/ })).toHaveAttribute('href', '/booking?service=moving')
+  await expect(page.getByText(/checklist/i)).toHaveCount(0)
 })
 
 test('booking form reveals conditional fields and validates', async ({ page }) => {
@@ -28,13 +29,27 @@ test('booking form reveals conditional fields and validates', async ({ page }) =
   await expect(page.getByLabel('Full name')).toHaveAttribute('aria-invalid', 'true')
 })
 
+test('moving inventory keeps entries when rooms are closed and totals them', async ({ page }) => {
+  await page.goto('/booking?service=moving')
+  const bedroom = page.locator('details', { hasText: 'Bedroom 1' })
+  await bedroom.locator('summary').click()
+  await bedroom.getByLabel('Queen bed', { exact: true }).check()
+  await bedroom.getByLabel('Queen bed quantity, Bedroom 1').fill('2')
+  await bedroom.locator('summary').click()
+  await expect(bedroom.locator('summary')).toContainText('2 items')
+  await bedroom.locator('summary').click()
+  await expect(bedroom.getByLabel('Queen bed', { exact: true })).toBeChecked()
+  await page.getByLabel('Boxes', { exact: true }).fill('10')
+  await expect(page.locator('p', { hasText: 'Total:' })).toContainText('2 furniture pieces and items · 10 boxes')
+})
+
 test('old WordPress URLs redirect permanently to their new pages; unmapped ones 404', async ({ request }) => {
   const cases: [string, string][] = [
     ['/new-order-page/', '/booking'],
     ['/new-order-page/moving-form/', '/booking?service=moving'],
     ['/order-forms-standard-service/deliveries-ss/', '/booking?service=delivery'],
     ['/order-forms-es/grocery-form-es', '/booking?service=tasks'],
-    ['/wp-content/uploads/2022/03/1.TCC-Moving-Checklist.pdf', '/documents/tcc-moving-checklist.pdf'],
+    ['/wp-content/uploads/2022/03/1.TCC-Moving-Checklist.pdf', '/booking?service=moving'],
   ]
   for (const [from, to] of cases) {
     // Follow the chain by hand: every hop must be permanent (301/308) and it must end on the mapped page.

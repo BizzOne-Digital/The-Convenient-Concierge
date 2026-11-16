@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { POST as submitBooking } from '@/app/api/bookings/route'
 import { POST as submitContact } from '@/app/api/contact/route'
+import { inquiryDetails } from '@/lib/inquiries'
 import { deleteBooking, updateBookingStatus, updateContactSettings, saveBlogPost } from '@/lib/admin-service'
 import { getPublishedPosts, getPublishedTestimonials, getSiteSettings } from '@/lib/data'
 import { BookingInquiry, SiteSettings, StoredUpload, Testimonial } from '@/models'
@@ -54,24 +55,58 @@ describe('POST /api/bookings', () => {
     preferredDate: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10),
     pickupAddress: '1 King St W',
     destinationAddress: '2 Queen St W',
-    accessDetails: '2nd-floor walk-up at pickup, elevator at destination',
-    itemDetails: 'Queen bed, 3-seat sofa, 20 boxes',
+    pickupAccess: 'Stairs only',
+    pickupFloor: '2nd-floor walk-up',
+    pickupParking: 'Short carry from parking (under 30 m)',
+    destinationAccess: 'Elevator available',
+    destinationElevatorBooking: 'Sat 9 am - 12 pm',
+    destinationParking: 'Parking at the door or loading dock',
     packing: 'I would like help with packing',
+    inventory: JSON.stringify({
+      rooms: [
+        { room: 'Bedroom 1', items: [{ name: 'Queen bed', qty: 1, assembly: true }] },
+        { room: 'Living room', items: [{ name: 'Sofa', qty: 1, assembly: false }] },
+      ],
+      boxes: 20,
+      bins: 2,
+      wardrobeBoxes: 1,
+    }),
+    assembly: 'yes',
   }
   const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])], 'p.jpg', { type: 'image/jpeg' })
 
-  it('stores a full moving request with checklist and photos privately, then deletes them with the request', async () => {
+  it('stores a full moving request with its inventory and photos privately, then deletes them with the request', async () => {
+    // The old PDF checklist upload is gone: a stray "attachment" file is ignored, not stored.
     const pdf = new File([new TextEncoder().encode('%PDF-1.4 checklist')], 'list.pdf', { type: 'application/pdf' })
     const res = await post({ ...move, attachment: pdf, photos: [png(), png()] })
     expect(res.status).toBe(200)
     const saved = await BookingInquiry.findOne().lean()
-    expect(saved).toMatchObject({ accessDetails: move.accessDetails, packing: move.packing, itemDetails: move.itemDetails })
-    expect(saved?.attachmentUrl).toMatch(/^\/api\/admin\/attachments\//)
+    expect(saved).toMatchObject({
+      pickupAccess: 'Stairs only',
+      pickupFloor: '2nd-floor walk-up',
+      destinationElevatorBooking: 'Sat 9 am - 12 pm',
+      destinationParking: 'Parking at the door or loading dock',
+      packing: move.packing,
+      assembly: 'yes',
+      attachmentUrl: '',
+    })
+    expect(saved?.inventory).toMatchObject({ boxes: 20, bins: 2, wardrobeBoxes: 1, rooms: [{ room: 'Bedroom 1', items: [{ name: 'Queen bed', qty: 1, assembly: true }] }, { room: 'Living room' }] })
+    const rows = Object.fromEntries(inquiryDetails(saved as never))
+    expect(rows['Inventory totals']).toBe('2 furniture pieces/items · 20 boxes · 2 bins · 1 wardrobe box')
+    expect(rows['Inventory']).toBe('Bedroom 1: Queen bed ×1\nLiving room: Sofa ×1')
+    expect(rows['Disassembly / reassembly']).toBe('Yes\nQueen bed (Bedroom 1)')
+    expect(rows['Pickup access']).toBe('Stairs only · Floor/flights: 2nd-floor walk-up · Short carry from parking (under 30 m)')
     expect(saved?.photoUrls).toHaveLength(2)
     for (const u of saved!.photoUrls) expect(u).toMatch(/^\/api\/admin\/attachments\/\d{13}-[a-f0-9]{16}\.png$/)
-    expect(await StoredUpload.countDocuments({ folder: 'bookings' })).toBe(3)
+    expect(await StoredUpload.countDocuments({ folder: 'bookings' })).toBe(2)
     expect((await deleteBooking(String(saved!._id))).ok).toBe(true)
     expect(await StoredUpload.countDocuments({ folder: 'bookings' })).toBe(0)
+  })
+
+  it('accepts optional photos with delivery requests', async () => {
+    const res = await post({ ...valid, serviceType: 'delivery', form: 'full', pickupAddress: 'IKEA Etobicoke', destinationAddress: '2 Queen St W', itemDetails: 'Wardrobe', photos: [png()] }, '10.0.0.3')
+    expect(res.status).toBe(200)
+    expect((await BookingInquiry.findOne().lean())?.photoUrls).toHaveLength(1)
   })
 
   it('rejects non-image photos, too many photos and photos on other services, storing nothing', async () => {

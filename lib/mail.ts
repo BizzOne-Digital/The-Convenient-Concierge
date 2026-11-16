@@ -32,7 +32,7 @@ export async function notifyNewInquiry(summary: {
         `Name: ${summary.name}`,
         `Email: ${summary.email}`,
         `Phone: ${summary.phone || 'n/a'}`,
-        ...(summary.details ?? []).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`),
+        ...(summary.details ?? []).filter(([, v]) => v).map(([k, v]) => (v.includes('\n') ? `\n${k}:\n${v}\n` : `${k}: ${v}`)),
         '',
         summary.description,
         '',

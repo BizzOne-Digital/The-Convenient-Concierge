@@ -43,6 +43,22 @@ export const RateLimit = model('RateLimit', rateLimitSchema)
 export const bookingStatuses = ['new', 'contacted', 'in-progress', 'completed', 'archived'] as const
 export const inquiryServiceTypes = [...serviceTypes, 'general'] as const
 
+const inventorySchema = new Schema(
+  {
+    rooms: [
+      {
+        _id: false,
+        room: { type: String, maxlength: 60 },
+        items: [{ _id: false, name: { type: String, maxlength: 80 }, qty: Number, assembly: Boolean }],
+      },
+    ],
+    boxes: { type: Number, default: 0 },
+    bins: { type: Number, default: 0 },
+    wardrobeBoxes: { type: Number, default: 0 },
+  },
+  { _id: false },
+)
+
 const bookingInquirySchema = new Schema(
   {
     name: { type: String, required: true, maxlength: 120 },
@@ -53,8 +69,19 @@ const bookingInquirySchema = new Schema(
     pickupAddress: { type: String, default: '', maxlength: 300 },
     destinationAddress: { type: String, default: '', maxlength: 300 },
     propertyType: { type: String, default: '', maxlength: 60 },
-    accessDetails: { type: String, default: '', maxlength: 500 },
+    accessDetails: { type: String, default: '', maxlength: 500 }, // legacy free-text access (before 2026-11-17)
+    pickupAccess: { type: String, default: '', maxlength: 60 },
+    pickupFloor: { type: String, default: '', maxlength: 100 },
+    pickupElevatorBooking: { type: String, default: '', maxlength: 150 },
+    pickupParking: { type: String, default: '', maxlength: 60 },
+    destinationAccess: { type: String, default: '', maxlength: 60 },
+    destinationFloor: { type: String, default: '', maxlength: 100 },
+    destinationElevatorBooking: { type: String, default: '', maxlength: 150 },
+    destinationParking: { type: String, default: '', maxlength: 60 },
     packing: { type: String, default: '', maxlength: 60 },
+    inventory: { type: inventorySchema, default: null },
+    assembly: { type: String, default: '', maxlength: 3 },
+    assemblyNotes: { type: String, default: '', maxlength: 1000 },
     itemDetails: { type: String, default: '', maxlength: 2000 },
     description: { type: String, default: '', maxlength: 4000 },
     attachmentUrl: { type: String, default: '' },

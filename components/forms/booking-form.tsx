@@ -2,13 +2,15 @@
 
 import { useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { ArrowRight, CircleCheck, Download, FileUp, ImagePlus, LoaderCircle, Phone } from 'lucide-react'
+import { ArrowRight, CircleCheck, ImagePlus, LoaderCircle, Phone } from 'lucide-react'
 import { business, services, type ServiceType } from '@/lib/content'
-import { MAX_PHOTOS, bookingSchema, fieldErrors, packingOptions } from '@/lib/validations'
+import { MAX_PHOTOS, bookingSchema, fieldErrors, packingOptions, type FieldErrors } from '@/lib/validations'
+import { accessOptions, parkingOptions } from '@/lib/inventory'
 import { maxUploadBytes } from '@/lib/uploads'
 import { ServiceIcon } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/button'
 import { Field, SpamGuards, describe, focusFirstError, idle, inputClass, postForm, type SubmitState } from './fields'
+import { MoveInventory, initialInventory } from './move-inventory'
 
 const propertyTypes = ['House', 'Condo', 'Apartment', 'Office', 'Storage unit', 'Other']
 
@@ -17,7 +19,7 @@ const copy: Record<ServiceType, { from: string; to: string; desc: string; descHi
     from: 'Pickup address',
     to: 'Destination address',
     desc: 'Anything else we should know?',
-    descHint: 'Parking, timing or anything else that helps us plan your move.',
+    descHint: 'Timing, special or fragile items, or anything else that helps us plan your move.',
   },
   delivery: {
     from: 'Pickup location',
@@ -51,11 +53,64 @@ async function shrinkPhoto(file: File): Promise<Blob> {
   }
 }
 
+const selectClass = `${inputClass} h-13`
+
+/** Address plus stairs/elevator, elevator booking and parking/carry distance, asked the same way for both ends of a move. */
+function AddressAccess({ side, e }: { side: 'pickup' | 'destination'; e: FieldErrors }) {
+  const [access, setAccess] = useState('')
+  const title = side === 'pickup' ? 'Pickup' : 'Destination'
+  const id = (f: string) => `${side}${f}`
+  const err = (f: string) => e[id(f)]?.[0]
+  return (
+    <fieldset className="grid gap-5 rounded-2xl border border-line p-5 sm:col-span-2 sm:grid-cols-2">
+      <legend className="px-1.5 text-[0.9375rem] font-semibold">{title}</legend>
+      <Field id={id('Address')} label={`${title} address`} error={err('Address')} className="sm:col-span-2">
+        <input {...describe(id('Address'), e)} autoComplete={side === 'pickup' ? 'street-address' : 'off'} className={selectClass} />
+      </Field>
+      <Field id={id('Access')} label="Stairs or elevator" error={err('Access')}>
+        <select {...describe(id('Access'), e)} value={access} onChange={(ev) => setAccess(ev.target.value)} className={selectClass}>
+          <option value="">Select…</option>
+          {accessOptions.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+      </Field>
+      <Field id={id('Parking')} label="Parking and carrying distance" error={err('Parking')}>
+        <select {...describe(id('Parking'), e)} defaultValue="" className={selectClass}>
+          <option value="">Select…</option>
+          {parkingOptions.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+      </Field>
+      {access && access !== accessOptions[0] && (
+        <Field id={id('Floor')} label="Floor or flights of stairs" optional error={err('Floor')} hint="e.g. 4th floor, or 2 flights up to the unit.">
+          <input {...describe(id('Floor'), e, true)} maxLength={100} className={selectClass} />
+        </Field>
+      )}
+      {access === 'Elevator available' && (
+        <Field
+          id={id('ElevatorBooking')}
+          label="Elevator booking time"
+          optional
+          error={err('ElevatorBooking')}
+          hint="If the elevator must be booked, tell us the date and time window."
+        >
+          <input {...describe(id('ElevatorBooking'), e, true)} maxLength={150} className={selectClass} />
+        </Field>
+      )}
+    </fieldset>
+  )
+}
+
 export function BookingForm({ variant = 'full', defaultService }: { variant?: 'full' | 'quick'; defaultService?: ServiceType }) {
   const [service, setService] = useState<ServiceType | ''>(defaultService ?? '')
   const [state, setState] = useState<SubmitState>(idle)
-  const [fileName, setFileName] = useState('')
   const [photoCount, setPhotoCount] = useState(0)
+  // Kept here (not in the inventory component) so nothing is lost if the customer switches service and back.
+  const [inventory, setInventory] = useState(initialInventory)
+  const [name, setName] = useState('')
+  const [moveDate, setMoveDate] = useState('')
   const form = useRef<HTMLFormElement>(null)
   const today = new Date().toISOString().slice(0, 10)
   const full = variant === 'full'
@@ -85,12 +140,11 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
     if (photos.length > MAX_PHOTOS) return fileError({ photos: [`Please choose up to ${MAX_PHOTOS} photos`] }, `Please attach up to ${MAX_PHOTOS} photos.`)
     const shrunk = await Promise.all(photos.map(shrinkPhoto))
     shrunk.forEach((b, i) => fd.append('photos', b, `photo-${i + 1}.jpg`))
-    const checklist = fd.get('attachment')
-    const total = shrunk.reduce((n, b) => n + b.size, checklist instanceof File ? checklist.size : 0)
+    const total = shrunk.reduce((n, b) => n + b.size, 0)
     if (total > maxUploadBytes())
       return fileError(
-        { photos: ['Attachments are too large'] },
-        `Attachments must be under ${maxUploadBytes() / 1024 / 1024} MB in total. Please remove a photo or email it to us.`,
+        { photos: ['Photos are too large'] },
+        `Photos must be under ${maxUploadBytes() / 1024 / 1024} MB in total. Please remove a photo or email it to us.`,
       )
     const result = await postForm('/api/bookings', fd)
     setState(result)
@@ -115,7 +169,19 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
     )
 
   return (
-    <form ref={form} onSubmit={onSubmit} noValidate className="relative" aria-describedby="booking-note">
+    <form
+      ref={form}
+      onSubmit={onSubmit}
+      onChange={(ev) => {
+        // The inventory header repeats the name and moving date entered above, so they are never asked twice.
+        const el = ev.target as unknown as HTMLInputElement
+        if (el.name === 'name') setName(el.value)
+        if (el.name === 'preferredDate') setMoveDate(el.value)
+      }}
+      noValidate
+      className="relative"
+      aria-describedby="booking-note"
+    >
       <SpamGuards />
       {state.status === 'error' && state.message && (
         <div role="alert" className="mb-6 rounded-xl border border-red/25 bg-red/[0.05] px-4 py-3 text-sm font-medium text-red">
@@ -159,13 +225,13 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
 
       <div className={`grid gap-5 sm:grid-cols-2 ${full ? 'mt-7' : ''}`}>
         <Field id="name" label="Full name" error={err('name')} className={full ? '' : 'sm:col-span-2'}>
-          <input {...describe('name', e)} autoComplete="name" className={`${inputClass} h-13`} />
+          <input {...describe('name', e)} autoComplete="name" className={selectClass} />
         </Field>
         <Field id="email" label="Email address" error={err('email')}>
-          <input {...describe('email', e)} type="email" autoComplete="email" inputMode="email" className={`${inputClass} h-13`} />
+          <input {...describe('email', e)} type="email" autoComplete="email" inputMode="email" className={selectClass} />
         </Field>
         <Field id="phone" label="Phone number" error={err('phone')}>
-          <input {...describe('phone', e)} type="tel" autoComplete="tel" inputMode="tel" className={`${inputClass} h-13`} />
+          <input {...describe('phone', e)} type="tel" autoComplete="tel" inputMode="tel" className={selectClass} />
         </Field>
         {!full && (
           <Field id="serviceType" label="Service" error={err('serviceType')}>
@@ -192,62 +258,51 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
           optional={!fullMoving}
           error={err('preferredDate')}
         >
-          <input {...describe('preferredDate', e)} type="date" min={today} suppressHydrationWarning className={`${inputClass} h-13`} />
+          <input {...describe('preferredDate', e)} type="date" min={today} suppressHydrationWarning className={selectClass} />
         </Field>
 
-        {full && t && service !== 'tasks' && (
+        {full && t && service === 'delivery' && (
           <>
             <Field id="pickupAddress" label={t.from} error={err('pickupAddress')}>
-              <input {...describe('pickupAddress', e)} autoComplete="street-address" className={`${inputClass} h-13`} />
+              <input {...describe('pickupAddress', e)} autoComplete="street-address" className={selectClass} />
             </Field>
             <Field id="destinationAddress" label={t.to} error={err('destinationAddress')}>
-              <input {...describe('destinationAddress', e)} className={`${inputClass} h-13`} />
+              <input {...describe('destinationAddress', e)} className={selectClass} />
             </Field>
           </>
         )}
         {full && service === 'tasks' && (
           <Field id="pickupAddress" label={copy.tasks.from} error={err('pickupAddress')} hint="Address, neighbourhood or store.">
-            <input {...describe('pickupAddress', e, true)} className={`${inputClass} h-13`} />
-          </Field>
-        )}
-        {full && service === 'moving' && (
-          <Field id="propertyType" label="Property type" optional error={err('propertyType')}>
-            <select {...describe('propertyType', e)} defaultValue="" className={`${inputClass} h-13`}>
-              <option value="">Select…</option>
-              {propertyTypes.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
+            <input {...describe('pickupAddress', e, true)} className={selectClass} />
           </Field>
         )}
         {fullMoving && (
           <>
+            <AddressAccess side="pickup" e={e} />
+            <AddressAccess side="destination" e={e} />
+            <Field id="propertyType" label="Property type" optional error={err('propertyType')}>
+              <select {...describe('propertyType', e)} defaultValue="" className={selectClass}>
+                <option value="">Select…</option>
+                {propertyTypes.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </Field>
             <Field id="packing" label="Packing requirements" error={err('packing')}>
-              <select {...describe('packing', e)} defaultValue="" className={`${inputClass} h-13`}>
+              <select {...describe('packing', e)} defaultValue="" className={selectClass}>
                 <option value="">Select…</option>
                 {packingOptions.map((p) => (
                   <option key={p}>{p}</option>
                 ))}
               </select>
             </Field>
-            <Field
-              id="accessDetails"
-              label="Stairs or elevator"
-              error={err('accessDetails')}
-              className="sm:col-span-2"
-              hint="At both addresses, e.g. 3rd-floor walk-up at pickup, elevator at destination (booking needed)."
-            >
-              <input {...describe('accessDetails', e, true)} className={`${inputClass} h-13`} />
-            </Field>
-            <Field
-              id="itemDetails"
-              label="Furniture inventory"
-              error={err('itemDetails')}
-              className="sm:col-span-2"
-              hint="List the main pieces, e.g. queen bed, 3-seat sofa, dining table and 6 chairs, about 20 boxes. Note any items that need assembly or disassembly."
-            >
-              <textarea {...describe('itemDetails', e, true)} rows={4} className={`${inputClass} resize-y py-3.5`} />
-            </Field>
+            <MoveInventory
+              value={inventory}
+              onChange={setInventory}
+              name={name}
+              moveDate={moveDate}
+              errors={{ inventory: err('inventory'), assembly: err('assembly') }}
+            />
           </>
         )}
         {full && service === 'delivery' && (
@@ -267,39 +322,16 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
           <textarea {...describe('description', e, Boolean(t && full))} rows={fullMoving ? 3 : full ? 5 : 3} className={`${inputClass} resize-y py-3.5`} />
         </Field>
 
-        {full && service === 'moving' && (
+        {full && (service === 'moving' || service === 'delivery') && (
           <div className="rounded-2xl border border-dashed border-[#d9cec7] bg-cream/60 p-5 sm:col-span-2">
-            <p className="text-[0.875rem] font-semibold">Moving checklist</p>
-            <p className="mt-1 text-[0.875rem] text-muted">
-              Download our checklist, fill it in and attach it here. Furniture assembly and disassembly are included, so tell us which items need it.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <a href={business.movingChecklistUrl} download className={buttonClass('outline-dark', 'min-h-11 px-5 text-sm')}>
-                <Download aria-hidden className="size-4" />
-                Download checklist (PDF)
-              </a>
-              <label className={buttonClass('dark', 'min-h-11 cursor-pointer px-5 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-red')}>
-                <FileUp aria-hidden className="size-4" />
-                {fileName ? 'Replace file' : 'Attach completed checklist'}
-                <input
-                  type="file"
-                  name="attachment"
-                  accept="application/pdf,image/jpeg,image/png,image/webp,image/gif"
-                  className="sr-only"
-                  onChange={(ev) => setFileName(ev.target.files?.[0]?.name ?? '')}
-                  aria-describedby="attachment-status"
-                />
-              </label>
-              <span id="attachment-status" className="text-sm text-muted" aria-live="polite">
-                {fileName || 'PDF or image, up to 4 MB'}
-              </span>
-            </div>
-            {err('attachment') && <p className="mt-2 text-[0.8125rem] font-medium text-red">{err('attachment')}</p>}
-
-            <p className="mt-6 border-t border-dashed border-[#d9cec7] pt-5 text-[0.875rem] font-semibold">
+            <p className="text-[0.875rem] font-semibold">
               Photos <span className="font-normal text-muted">(optional)</span>
             </p>
-            <p className="mt-1 text-[0.875rem] text-muted">Photos of large or awkward items and tight access help us quote accurately.</p>
+            <p className="mt-1 text-[0.875rem] text-muted">
+              {service === 'moving'
+                ? 'Photos of large or awkward items and tight access help us quote accurately.'
+                : 'Photos of the item(s) help us bring the right vehicle and equipment.'}
+            </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <label className={buttonClass('outline-dark', 'min-h-11 cursor-pointer px-5 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-red')}>
                 <ImagePlus aria-hidden className="size-4" />

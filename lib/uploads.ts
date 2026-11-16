@@ -36,7 +36,6 @@ export function sniffFileType(buf: Uint8Array): Sniffed | null {
 }
 
 export const isAllowedImage = (s: Sniffed | null): s is Sniffed => !!s && s.mime in IMAGE_TYPES
-export const isAllowedAttachment = (s: Sniffed | null): s is Sniffed => !!s && (s.mime in IMAGE_TYPES || s.mime === 'application/pdf')
 
 const FILENAME_RE = /^\d{13}-[a-f0-9]{16}\.(jpg|png|webp|gif|pdf)$/
 

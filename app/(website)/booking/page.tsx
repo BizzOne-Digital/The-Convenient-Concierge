@@ -1,8 +1,8 @@
-import { Download, Phone } from 'lucide-react'
+import { Phone } from 'lucide-react'
 import { PageHero } from '@/components/layout/page-hero'
 import { BookingForm } from '@/components/forms/booking-form'
 import { Reveal } from '@/components/ui/reveal'
-import { business, serviceTypes, type ServiceType } from '@/lib/content'
+import { serviceTypes, type ServiceType } from '@/lib/content'
 import { getSiteSettings } from '@/lib/data'
 import { pageMetadata } from '@/lib/seo'
 
@@ -58,11 +58,9 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
               <Reveal delay={0.05} className="rounded-[22px] border border-line bg-paper p-6">
                 <p className="font-semibold">Planning a move?</p>
                 <p className="mt-2 text-sm text-muted">
-                  Download, fill in and attach our moving checklist. Furniture assembly and disassembly are included in our moving services.
+                  Choose Moving and the form includes a room-by-room inventory, so you can list exactly what is moving. Furniture assembly and disassembly are
+                  included in our moving services.
                 </p>
-                <a href={business.movingChecklistUrl} download className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-red underline-offset-4 hover:underline">
-                  <Download aria-hidden className="size-4" /> Moving Checklist (PDF)
-                </a>
               </Reveal>
               <Reveal delay={0.08} className="on-dark rounded-[22px] bg-ink p-6 text-white">
                 <p className="text-sm text-white/60">Prefer to talk it through?</p>
