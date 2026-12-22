@@ -79,6 +79,7 @@ function AddressAccess({
   title = side === 'pickup' ? 'Pickup' : 'Destination',
   addressLabel = `${title} address`,
   unitLabel,
+  noAccess = false,
 }: {
   side: 'pickup' | 'destination'
   e: FieldErrors
@@ -86,6 +87,8 @@ function AddressAccess({
   addressLabel?: string
   /** Same-building moves: ask for the unit or floor, required, instead of the optional floor field. */
   unitLabel?: string
+  /** Labour-only (hourly) jobs: skip the stairs/elevator question. */
+  noAccess?: boolean
 }) {
   const [access, setAccess] = useState('')
   const id = (f: string) => `${side}${f}`
@@ -96,14 +99,16 @@ function AddressAccess({
       <Field id={id('Address')} label={addressLabel} error={err('Address')} className="sm:col-span-2">
         <input {...describe(id('Address'), e)} autoComplete={side === 'pickup' ? 'street-address' : 'off'} className={selectClass} />
       </Field>
-      <Field id={id('Access')} label="Stairs or elevator" error={err('Access')}>
-        <select {...describe(id('Access'), e)} value={access} onChange={(ev) => setAccess(ev.target.value)} className={selectClass}>
-          <option value="">Select…</option>
-          {accessOptions.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </select>
-      </Field>
+      {!noAccess && (
+        <Field id={id('Access')} label="Stairs or elevator" error={err('Access')}>
+          <select {...describe(id('Access'), e)} value={access} onChange={(ev) => setAccess(ev.target.value)} className={selectClass}>
+            <option value="">Select…</option>
+            {accessOptions.map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+        </Field>
+      )}
       <Field id={id('Parking')} label="Parking and carrying distance" error={err('Parking')}>
         <select {...describe(id('Parking'), e)} defaultValue="" className={selectClass}>
           <option value="">Select…</option>
@@ -116,10 +121,13 @@ function AddressAccess({
         <Field id={id('Floor')} label={unitLabel} error={err('Floor')} hint="e.g. Unit 1204, or 12th floor.">
           <input {...describe(id('Floor'), e, true)} maxLength={100} className={selectClass} />
         </Field>
-      ) : access && access !== accessOptions[0] && (
-        <Field id={id('Floor')} label="Floor or flights of stairs" optional error={err('Floor')} hint="e.g. 4th floor, or 2 flights up to the unit.">
-          <input {...describe(id('Floor'), e, true)} maxLength={100} className={selectClass} />
-        </Field>
+      ) : (
+        access &&
+        access !== accessOptions[0] && (
+          <Field id={id('Floor')} label="Floor or flights of stairs" optional error={err('Floor')} hint="e.g. 4th floor, or 2 flights up to the unit.">
+            <input {...describe(id('Floor'), e, true)} maxLength={100} className={selectClass} />
+          </Field>
+        )
       )}
       {access === 'Elevator available' && (
         <Field
@@ -189,7 +197,11 @@ export function BookingForm({
     const parsed = bookingSchema.safeParse(Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string')))
     if (!parsed.success) {
       const errors = fieldErrors(parsed.error)
-      setState({ status: 'error', message: 'Please check the highlighted fields.', errors })
+      setState({
+        status: 'error',
+        message: 'Please check the highlighted fields.',
+        errors,
+      })
       requestAnimationFrame(() => focusFirstError(form.current, errors))
       return
     }
@@ -315,12 +327,7 @@ export function BookingForm({
             </select>
           </Field>
         )}
-        <Field
-          id="preferredDate"
-          label={fullMoving ? 'Preferred moving date' : 'Preferred date'}
-          optional={!fullMoving}
-          error={err('preferredDate')}
-        >
+        <Field id="preferredDate" label={fullMoving ? 'Preferred moving date' : 'Preferred date'} optional={!fullMoving} error={err('preferredDate')}>
           <input {...describe('preferredDate', e)} type="date" min={today} suppressHydrationWarning className={selectClass} />
         </Field>
 
@@ -361,6 +368,7 @@ export function BookingForm({
                 title={same ? 'Your building' : labour ? 'Where we load or work' : 'Pickup'}
                 addressLabel={same ? 'Building address' : labour ? 'Address' : 'Pickup address'}
                 unitLabel={same ? 'Current unit or floor' : undefined}
+                noAccess={labour}
               />
             )}
             {same && <NewUnit e={e} />}
@@ -370,6 +378,7 @@ export function BookingForm({
                 e={e}
                 title={moveType === 'unload' ? 'Where we unload' : moveType === 'load-unload' ? 'Where we unload' : 'Destination'}
                 addressLabel={labour ? 'Address' : 'Destination address'}
+                noAccess={labour}
               />
             )}
             <Field id="propertyType" label="Property type" optional error={err('propertyType')}>
@@ -395,7 +404,10 @@ export function BookingForm({
                   onChange={setInventory}
                   name={name}
                   moveDate={moveDate}
-                  errors={{ inventory: err('inventory'), assembly: err('assembly') }}
+                  errors={{
+                    inventory: err('inventory'),
+                    assembly: err('assembly'),
+                  }}
                 />
               </>
             )}
@@ -416,7 +428,13 @@ export function BookingForm({
           </>
         )}
         {full && service === 'delivery' && (
-          <Field id="itemDetails" label="Item details" error={err('itemDetails')} className="sm:col-span-2" hint="What are we picking up? Size, weight and number of pieces help.">
+          <Field
+            id="itemDetails"
+            label="Item details"
+            error={err('itemDetails')}
+            className="sm:col-span-2"
+            hint="What are we picking up? Size, weight and number of pieces help."
+          >
             <textarea {...describe('itemDetails', e, true)} rows={3} className={`${inputClass} resize-y py-3.5`} />
           </Field>
         )}
@@ -439,7 +457,11 @@ export function BookingForm({
           optional={descOptional}
           className="sm:col-span-2"
         >
-          <textarea {...describe('description', e, Boolean(labour || (t && full)))} rows={withInventory ? 3 : full ? 5 : 3} className={`${inputClass} resize-y py-3.5`} />
+          <textarea
+            {...describe('description', e, Boolean(labour || (t && full)))}
+            rows={withInventory ? 3 : full ? 5 : 3}
+            className={`${inputClass} resize-y py-3.5`}
+          />
         </Field>
 
         {full && service && service !== 'tasks' && (

@@ -1,23 +1,23 @@
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
-import { services } from '@/lib/content'
+import { allServices } from '@/lib/content'
 import { ServiceIcon } from '@/components/ui/icons'
 import { SafeImage } from '@/components/ui/safe-image'
 import { Reveal } from '@/components/ui/reveal'
 
-export function ServiceCards({ images, className = '' }: { images: Record<string, string>; className?: string }) {
+export function ServiceCards({ images, className = '' }: { images: Record<string, string>; /* keyed by service slug */ className?: string }) {
   return (
-    <ul className={`grid gap-5 md:grid-cols-3 lg:gap-7 ${className}`}>
-      {services.map((s, i) => (
-        <Reveal as="li" key={s.slug} delay={i * 0.08}>
+    <ul className={`grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7 ${className}`}>
+      {allServices.map((s, i) => (
+        <Reveal as="li" key={s.slug} delay={(i % 3) * 0.08}>
           <article className="group relative flex h-full flex-col overflow-hidden rounded-[18px] bg-paper shadow-card ring-1 ring-black/[0.03] transition-[box-shadow,translate] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-1.5 hover:shadow-lift">
             <div className="relative aspect-[16/11] overflow-hidden bg-ink">
               <SafeImage
-                src={images[s.type] ?? s.images[0]!.src}
+                src={images[s.slug] || s.images[0]!.src}
                 fallback={s.images[0]!.src}
                 alt={s.images[0]!.alt}
                 fill
-                sizes="(min-width: 768px) 33vw, 100vw"
+                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                 className="object-cover transition-transform duration-[1.2s] ease-[var(--ease-out-expo)] group-hover:scale-[1.05]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-ink/45 via-transparent to-transparent" />

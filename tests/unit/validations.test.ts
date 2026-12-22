@@ -86,11 +86,13 @@ describe('booking validation', () => {
     const at = (side: 'pickup' | 'destination') => ({ [`${side}Address`]: '1 King St W', [`${side}Access`]: 'Stairs only', [`${side}Parking`]: 'Not sure yet' })
     expect(bookingSchema.safeParse({ ...crew, moveType: 'load', ...at('pickup') }).error?.issues.map((i) => i.path[0])).toEqual(['description'])
     expect(bookingSchema.safeParse({ ...crew, moveType: 'load', ...at('pickup'), description: 'Load a 16 ft U-Haul, 1 bedroom' }).success).toBe(true)
+    // Billed hourly: no stairs/elevator question.
+    expect(bookingSchema.safeParse({ ...crew, moveType: 'load', ...at('pickup'), pickupAccess: '', description: 'Load a U-Haul' }).success).toBe(true)
     expect(bookingSchema.safeParse({ ...crew, moveType: 'unload', ...at('destination'), description: 'Unload a 16 ft U-Haul' }).success).toBe(true)
     expect(bookingSchema.safeParse({ ...crew, moveType: 'in-home', ...at('pickup'), description: 'Glider upstairs, bar fridge down' }).success).toBe(true)
     expect(
       bookingSchema.safeParse({ ...crew, moveType: 'load-unload', ...at('pickup'), description: 'Load and unload my truck' }).error?.issues.map((i) => i.path[0]),
-    ).toEqual(['destinationAddress', 'destinationAccess', 'destinationParking'])
+    ).toEqual(['destinationAddress', 'destinationParking'])
   })
 
   it('requires a location and urgency for full tasks requests', () => {

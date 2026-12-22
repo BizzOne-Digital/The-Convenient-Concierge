@@ -123,12 +123,13 @@ export const bookingSchema = z
       const same = t === 'same-building'
       if (side.pickup) {
         need('pickupAddress', same ? 'Please enter the building address' : t === 'new-address' ? 'Please enter the pickup address' : 'Please enter the address where you need the crew')
-        need('pickupAccess', 'Please tell us about stairs or elevator access')
+        // Labour-only jobs are billed by the hour, so stairs/elevator details are not asked.
+        if (fullMoveTypes.includes(t)) need('pickupAccess', 'Please tell us about stairs or elevator access')
         need('pickupParking', 'Please tell us about parking')
       }
       if (side.destination) {
         need('destinationAddress', t === 'unload' ? 'Please enter the address where you need the crew' : 'Please enter the destination address')
-        need('destinationAccess', 'Please tell us about stairs or elevator access at the destination')
+        if (fullMoveTypes.includes(t)) need('destinationAccess', 'Please tell us about stairs or elevator access at the destination')
         need('destinationParking', 'Please tell us about parking at the destination')
       }
       if (same) {
