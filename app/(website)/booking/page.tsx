@@ -5,11 +5,12 @@ import { Reveal } from '@/components/ui/reveal'
 import { serviceTypes, type ServiceType } from '@/lib/content'
 import { getSiteSettings } from '@/lib/data'
 import { pageMetadata } from '@/lib/seo'
+import { moveTypes, type MoveType } from '@/lib/validations'
 
 export const metadata = pageMetadata({
   title: 'Request a Free Quote',
   description:
-    'Request a free quote for moving, furniture pickup and delivery, or tasks and errands in Toronto. Tell us what you need and we will contact you to confirm the details.',
+    'Request a free quote for moving, labour-only crews, furniture pickup and delivery, junk removal, or tasks and errands in Toronto. Tell us what you need and we will contact you to confirm the details.',
   path: '/booking',
 })
 
@@ -19,9 +20,10 @@ const steps = [
   { title: 'We confirm and take care of it', text: 'Once timing and your quote are agreed, consider it handled.' },
 ]
 
-export default async function BookingPage({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
+export default async function BookingPage({ searchParams }: { searchParams: Promise<{ service?: string; move?: string }> }) {
   const [settings, sp] = await Promise.all([getSiteSettings(), searchParams])
   const preset = (serviceTypes as readonly string[]).includes(sp.service ?? '') ? (sp.service as ServiceType) : undefined
+  const move = Object.hasOwn(moveTypes, sp.move ?? '') ? (sp.move as MoveType) : undefined
   return (
     <>
       <PageHero
@@ -72,11 +74,12 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
             </div>
           </aside>
 
-          <Reveal className="order-1 lg:order-2">
+          {/* No reveal animation: the form is usable the moment the page loads. */}
+          <div className="order-1 lg:order-2">
             <div className="rounded-[24px] bg-paper p-6 shadow-card sm:p-10">
-              <BookingForm variant="full" defaultService={preset} />
+              <BookingForm variant="full" defaultService={preset} defaultMoveType={move} />
             </div>
-          </Reveal>
+          </div>
         </div>
       </section>
     </>

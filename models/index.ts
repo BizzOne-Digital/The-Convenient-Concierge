@@ -40,7 +40,10 @@ rateLimitSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 export const RateLimit = model('RateLimit', rateLimitSchema)
 
 /* ---------- BookingInquiry ---------- */
-export const bookingStatuses = ['new', 'contacted', 'in-progress', 'completed', 'archived'] as const
+/** Pipeline: inquiry → quoted → booked → completed. 'in-progress' is kept so older records still load. */
+export const bookingStatuses = ['new', 'contacted', 'quoted', 'booked', 'in-progress', 'completed', 'archived'] as const
+/** Statuses whose first-reached time is stamped, for the conversion report. */
+export const trackedStatuses = ['quoted', 'booked', 'completed'] as const
 export const inquiryServiceTypes = [...serviceTypes, 'general'] as const
 
 const inventorySchema = new Schema(
@@ -65,6 +68,9 @@ const bookingInquirySchema = new Schema(
     email: { type: String, required: true, maxlength: 200 },
     phone: { type: String, default: '', maxlength: 40 },
     serviceType: { type: String, enum: inquiryServiceTypes, required: true },
+    moveType: { type: String, default: '', maxlength: 20 },
+    urgency: { type: String, default: '', maxlength: 60 },
+    source: { type: String, default: '', maxlength: 40 },
     preferredDate: { type: Date, default: null },
     pickupAddress: { type: String, default: '', maxlength: 300 },
     destinationAddress: { type: String, default: '', maxlength: 300 },
@@ -87,6 +93,9 @@ const bookingInquirySchema = new Schema(
     attachmentUrl: { type: String, default: '' },
     photoUrls: { type: [String], default: [] },
     status: { type: String, enum: bookingStatuses, default: 'new' },
+    quotedAt: { type: Date, default: null },
+    bookedAt: { type: Date, default: null },
+    completedAt: { type: Date, default: null },
   },
   { timestamps: true },
 )
@@ -152,6 +161,9 @@ export const imageSettingKeys = [
   'deliveryImageUrl',
   'tasksImageUrl',
   'aboutImageUrl',
+  'labourImageUrl',
+  'officeImageUrl',
+  'junkImageUrl',
 ] as const
 const siteSettingsSchema = new Schema(
   {
@@ -163,6 +175,9 @@ const siteSettingsSchema = new Schema(
     deliveryImageUrl: { type: String, default: '' },
     tasksImageUrl: { type: String, default: '' },
     aboutImageUrl: { type: String, default: '' },
+    labourImageUrl: { type: String, default: '' },
+    officeImageUrl: { type: String, default: '' },
+    junkImageUrl: { type: String, default: '' },
     galleryImageUrls: { type: [String], default: [] },
   },
   { timestamps: true, strict: 'throw' },

@@ -334,6 +334,9 @@ details.faq[open]::details-content {
   font-size: 1.125rem;
   line-height: 1.8;
   color: var(--color-text);
+  /* Long words and pasted URLs wrap instead of pushing the page sideways on phones. */
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .prose-tcc > * + * { margin-top: 1.4em; }
 .prose-tcc > :first-child { margin-top: 0; }
@@ -387,10 +390,10 @@ details.faq[open]::details-content {
 #tcc-splash {
   display: none;
 }
-/* Timeline: clock 0.2–1.4s, logo 1.45–2.45s, tagline types in from 1.9s and holds until --splash-out,
+/* Timeline: clock 0.1–0.8s, logo 0.85–1.55s, tagline types in from 1.15s and holds until --splash-out,
    then the iris opens. Keep TOTAL_MS in splash.tsx in sync. */
 html[data-splash='on'] {
-  --splash-out: 6s;
+  --splash-out: 2.6s;
   --splash-iris: calc(var(--splash-out) + 0.15s);
   overflow: hidden;
 }
@@ -413,20 +416,20 @@ html[data-splash='on'] #tcc-splash {
   cursor: pointer;
   background: radial-gradient(ellipse 70% 60% at var(--cx) var(--cy), #1d1b1e 0%, var(--color-ink) 70%);
   mask-image: radial-gradient(circle at var(--cx) var(--cy), transparent var(--hole), #000 calc(var(--hole) + 0.5px));
-  animation: splash-iris 0.9s cubic-bezier(0.76, 0, 0.24, 1) var(--splash-iris) forwards;
+  animation: splash-iris 0.7s cubic-bezier(0.76, 0, 0.24, 1) var(--splash-iris) forwards;
 }
 @keyframes splash-iris {
   to { --hole: 150vmax; }
 }
 html[data-splash='on'] #main {
-  animation: splash-site-in 1.2s var(--ease-out-expo) var(--splash-iris) both;
+  animation: splash-site-in 0.9s var(--ease-out-expo) var(--splash-iris) both;
 }
 @keyframes splash-site-in {
   from { scale: 1.06; }
 }
 .splash-grid {
   opacity: 0;
-  animation: splash-fade-in 1.2s ease 0.05s forwards;
+  animation: splash-fade-in 0.6s ease 0.05s forwards;
 }
 .splash-stage {
   position: absolute;
@@ -442,24 +445,24 @@ html[data-splash='on'] #main {
 }
 .splash-clock {
   width: min(clamp(150px, 30vw, 230px), 55vh);
-  animation: splash-clock-out 0.6s cubic-bezier(0.55, 0, 1, 0.45) 1.4s forwards;
+  animation: splash-clock-out 0.4s cubic-bezier(0.55, 0, 1, 0.45) 0.8s forwards;
 }
 .splash-tick {
   opacity: 0;
-  animation: splash-fade-in 0.4s ease forwards;
-  animation-delay: calc(0.15s + var(--i) * 45ms);
+  animation: splash-fade-in 0.3s ease forwards;
+  animation-delay: calc(0.05s + var(--i) * 20ms);
 }
 .splash-arc {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   filter: drop-shadow(0 0 10px rgb(228 68 66 / 0.55));
-  animation: splash-draw 1.05s var(--ease-out-expo) 0.2s forwards;
+  animation: splash-draw 0.6s var(--ease-out-expo) 0.1s forwards;
 }
 .splash-arrow {
   opacity: 0;
   transform-box: fill-box;
   transform-origin: 60% 40%;
-  animation: splash-pop 0.4s var(--ease-out-expo) 1.05s forwards;
+  animation: splash-pop 0.3s var(--ease-out-expo) 0.55s forwards;
 }
 .splash-minute,
 .splash-hour {
@@ -467,10 +470,10 @@ html[data-splash='on'] #main {
   transform-origin: 100px 100px;
 }
 .splash-minute {
-  animation: splash-spin-min 1.25s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both;
+  animation: splash-spin-min 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.1s both;
 }
 .splash-hour {
-  animation: splash-spin-hour 1.25s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both;
+  animation: splash-spin-hour 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.1s both;
 }
 .splash-logo {
   /* 68vh keeps the logo and tagline clear of the bottom row on landscape phones. */
@@ -480,7 +483,7 @@ html[data-splash='on'] #main {
   clip-path: inset(0 100% 0 0);
   filter: blur(12px);
   scale: 1.06;
-  animation: splash-logo-in 1s var(--ease-out-expo) 1.45s forwards;
+  animation: splash-logo-in 0.7s var(--ease-out-expo) 0.85s forwards;
 }
 .splash-tagline {
   position: absolute;
@@ -504,8 +507,8 @@ html[data-splash='on'] #main {
   opacity: 0;
   translate: 0 0.55em;
   filter: blur(5px);
-  animation: splash-char-in 0.9s var(--ease-out-expo) forwards;
-  animation-delay: calc(1.9s + var(--i) * 18ms);
+  animation: splash-char-in 0.6s var(--ease-out-expo) forwards;
+  animation-delay: calc(1.15s + var(--i) * 12ms);
 }
 .splash-meta {
   position: absolute;
@@ -520,7 +523,7 @@ html[data-splash='on'] #main {
   text-transform: uppercase;
   color: rgb(255 255 255 / 0.45);
   opacity: 0;
-  animation: splash-fade-in 0.6s ease 0.3s forwards, splash-fade-out 0.4s ease var(--splash-out) forwards;
+  animation: splash-fade-in 0.4s ease 0.1s forwards, splash-fade-out 0.3s ease var(--splash-out) forwards;
 }
 @media (max-width: 639px) {
   .splash-meta > span:first-child { display: none; }
@@ -536,7 +539,7 @@ html[data-splash='on'] #main {
 }
 .splash-skip {
   opacity: 0;
-  animation: splash-fade-in 0.6s ease 2.5s forwards;
+  animation: splash-fade-in 0.4s ease 0.6s forwards;
 }
 .splash-count {
   font-family: var(--font-serif);
@@ -578,7 +581,41 @@ html[data-splash='on'] #main {
   border: 2px solid var(--color-red-warm);
   box-shadow: 0 0 40px 4px rgb(228 68 66 / 0.55), inset 0 0 30px rgb(228 68 66 / 0.35);
   opacity: 0;
-  animation: splash-ring 0.9s ease var(--splash-iris) forwards;
+  animation: splash-ring 0.7s ease var(--splash-iris) forwards;
+}
+/* Call and Request a Quote: visible and tappable from the first frame. */
+.splash-actions {
+  position: absolute;
+  z-index: 2;
+  top: max(1rem, env(safe-area-inset-top));
+  inset-inline: var(--gutter);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  animation: splash-fade-out 0.3s ease var(--splash-out) forwards;
+}
+.splash-action {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  padding-inline: 1.125rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #fff;
+}
+.splash-action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.splash-action-primary {
+  border-color: var(--color-red);
+  background: var(--color-red);
+}
+@media (max-width: 479px) {
+  .splash-actions { justify-content: center; }
 }
 @keyframes splash-fade-in { to { opacity: 1; } }
 @keyframes splash-fade-out { to { opacity: 0; } }

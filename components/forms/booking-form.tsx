@@ -3,8 +3,19 @@
 import { useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { ArrowRight, CircleCheck, ImagePlus, LoaderCircle, Phone } from 'lucide-react'
-import { business, services, type ServiceType } from '@/lib/content'
-import { MAX_PHOTOS, bookingSchema, fieldErrors, packingOptions, type FieldErrors } from '@/lib/validations'
+import { bookableServices as services, business, type ServiceType } from '@/lib/content'
+import {
+  MAX_PHOTOS,
+  bookingSchema,
+  fieldErrors,
+  fullMoveTypes,
+  moveSides,
+  moveTypes,
+  packingOptions,
+  urgencyOptions,
+  type FieldErrors,
+  type MoveType,
+} from '@/lib/validations'
 import { accessOptions, parkingOptions } from '@/lib/inventory'
 import { maxUploadBytes } from '@/lib/uploads'
 import { ServiceIcon } from '@/components/ui/icons'
@@ -33,6 +44,12 @@ const copy: Record<ServiceType, { from: string; to: string; desc: string; descHi
     desc: 'Describe your task or errand',
     descHint: 'Stores, shopping list, instructions and any deadlines.',
   },
+  junk: {
+    from: 'Pickup location',
+    to: '',
+    desc: 'Anything else we should know?',
+    descHint: 'Unusual items, timing or anything else that helps us quote.',
+  },
 }
 
 const PHOTO_EDGE = 1600
@@ -56,15 +73,27 @@ async function shrinkPhoto(file: File): Promise<Blob> {
 const selectClass = `${inputClass} h-13`
 
 /** Address plus stairs/elevator, elevator booking and parking/carry distance, asked the same way for both ends of a move. */
-function AddressAccess({ side, e }: { side: 'pickup' | 'destination'; e: FieldErrors }) {
+function AddressAccess({
+  side,
+  e,
+  title = side === 'pickup' ? 'Pickup' : 'Destination',
+  addressLabel = `${title} address`,
+  unitLabel,
+}: {
+  side: 'pickup' | 'destination'
+  e: FieldErrors
+  title?: string
+  addressLabel?: string
+  /** Same-building moves: ask for the unit or floor, required, instead of the optional floor field. */
+  unitLabel?: string
+}) {
   const [access, setAccess] = useState('')
-  const title = side === 'pickup' ? 'Pickup' : 'Destination'
   const id = (f: string) => `${side}${f}`
   const err = (f: string) => e[id(f)]?.[0]
   return (
     <fieldset className="grid gap-5 rounded-2xl border border-line p-5 sm:col-span-2 sm:grid-cols-2">
       <legend className="px-1.5 text-[0.9375rem] font-semibold">{title}</legend>
-      <Field id={id('Address')} label={`${title} address`} error={err('Address')} className="sm:col-span-2">
+      <Field id={id('Address')} label={addressLabel} error={err('Address')} className="sm:col-span-2">
         <input {...describe(id('Address'), e)} autoComplete={side === 'pickup' ? 'street-address' : 'off'} className={selectClass} />
       </Field>
       <Field id={id('Access')} label="Stairs or elevator" error={err('Access')}>
@@ -83,7 +112,11 @@ function AddressAccess({ side, e }: { side: 'pickup' | 'destination'; e: FieldEr
           ))}
         </select>
       </Field>
-      {access && access !== accessOptions[0] && (
+      {unitLabel ? (
+        <Field id={id('Floor')} label={unitLabel} error={err('Floor')} hint="e.g. Unit 1204, or 12th floor.">
+          <input {...describe(id('Floor'), e, true)} maxLength={100} className={selectClass} />
+        </Field>
+      ) : access && access !== accessOptions[0] && (
         <Field id={id('Floor')} label="Floor or flights of stairs" optional error={err('Floor')} hint="e.g. 4th floor, or 2 flights up to the unit.">
           <input {...describe(id('Floor'), e, true)} maxLength={100} className={selectClass} />
         </Field>
@@ -103,8 +136,29 @@ function AddressAccess({ side, e }: { side: 'pickup' | 'destination'; e: FieldEr
   )
 }
 
-export function BookingForm({ variant = 'full', defaultService }: { variant?: 'full' | 'quick'; defaultService?: ServiceType }) {
-  const [service, setService] = useState<ServiceType | ''>(defaultService ?? '')
+/** Only the unit/floor for the new unit, when the move stays in one building. */
+function NewUnit({ e }: { e: FieldErrors }) {
+  return (
+    <fieldset className="grid gap-5 rounded-2xl border border-line p-5 sm:col-span-2 sm:grid-cols-2">
+      <legend className="px-1.5 text-[0.9375rem] font-semibold">Moving to</legend>
+      <Field id="destinationFloor" label="New unit or floor" error={e.destinationFloor?.[0]} hint="e.g. Unit 307, or 3rd floor.">
+        <input {...describe('destinationFloor', e, true)} maxLength={100} className={selectClass} />
+      </Field>
+    </fieldset>
+  )
+}
+
+export function BookingForm({
+  variant = 'full',
+  defaultService,
+  defaultMoveType,
+}: {
+  variant?: 'full' | 'quick'
+  defaultService?: ServiceType
+  defaultMoveType?: MoveType
+}) {
+  const [service, setService] = useState<ServiceType | ''>(defaultMoveType ? 'moving' : (defaultService ?? ''))
+  const [moveType, setMoveType] = useState<MoveType | ''>(defaultMoveType ?? '')
   const [state, setState] = useState<SubmitState>(idle)
   const [photoCount, setPhotoCount] = useState(0)
   // Kept here (not in the inventory component) so nothing is lost if the customer switches service and back.
@@ -115,6 +169,12 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
   const today = new Date().toISOString().slice(0, 10)
   const full = variant === 'full'
   const fullMoving = full && service === 'moving'
+  const withInventory = fullMoving && fullMoveTypes.includes(moveType)
+  const sides = moveSides(moveType)
+  const same = moveType === 'same-building'
+  const labour = fullMoving && moveType !== '' && !withInventory
+  // Delivery and junk carry their detail in "item details"; inventory moves in the inventory.
+  const descOptional = withInventory || (full && (service === 'delivery' || service === 'junk'))
   const e = state.errors
   const err = (k: string) => e[k]?.[0]
   const t = service ? copy[service] : null
@@ -123,6 +183,9 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
     ev.preventDefault()
     const fd = new FormData(ev.currentTarget)
     fd.set('form', variant)
+    try {
+      fd.set('source', sessionStorage.getItem('tcc-src') ?? '')
+    } catch {}
     const parsed = bookingSchema.safeParse(Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string')))
     if (!parsed.success) {
       const errors = fieldErrors(parsed.error)
@@ -192,7 +255,7 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
       {full ? (
         <fieldset>
           <legend className="mb-3 text-[0.875rem] font-semibold">What can we help with?</legend>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             {services.map((s) => (
               <label
                 key={s.type}
@@ -277,9 +340,38 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
           </Field>
         )}
         {fullMoving && (
+          <Field id="moveType" label="Type of move" error={err('moveType')} className="sm:col-span-2">
+            <select {...describe('moveType', e)} value={moveType} onChange={(ev) => setMoveType(ev.target.value as MoveType)} className={selectClass}>
+              <option value="">Select…</option>
+              {Object.entries(moveTypes).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {fullMoving && moveType && (
           <>
-            <AddressAccess side="pickup" e={e} />
-            <AddressAccess side="destination" e={e} />
+            {sides.pickup && (
+              <AddressAccess
+                key={`p-${same}`}
+                side="pickup"
+                e={e}
+                title={same ? 'Your building' : labour ? 'Where we load or work' : 'Pickup'}
+                addressLabel={same ? 'Building address' : labour ? 'Address' : 'Pickup address'}
+                unitLabel={same ? 'Current unit or floor' : undefined}
+              />
+            )}
+            {same && <NewUnit e={e} />}
+            {sides.destination && (
+              <AddressAccess
+                side="destination"
+                e={e}
+                title={moveType === 'unload' ? 'Where we unload' : moveType === 'load-unload' ? 'Where we unload' : 'Destination'}
+                addressLabel={labour ? 'Address' : 'Destination address'}
+              />
+            )}
             <Field id="propertyType" label="Property type" optional error={err('propertyType')}>
               <select {...describe('propertyType', e)} defaultValue="" className={selectClass}>
                 <option value="">Select…</option>
@@ -288,21 +380,39 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
                 ))}
               </select>
             </Field>
-            <Field id="packing" label="Packing requirements" error={err('packing')}>
-              <select {...describe('packing', e)} defaultValue="" className={selectClass}>
-                <option value="">Select…</option>
-                {packingOptions.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
+            {withInventory && (
+              <>
+                <Field id="packing" label="Packing requirements" error={err('packing')}>
+                  <select {...describe('packing', e)} defaultValue="" className={selectClass}>
+                    <option value="">Select…</option>
+                    {packingOptions.map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </select>
+                </Field>
+                <MoveInventory
+                  value={inventory}
+                  onChange={setInventory}
+                  name={name}
+                  moveDate={moveDate}
+                  errors={{ inventory: err('inventory'), assembly: err('assembly') }}
+                />
+              </>
+            )}
+          </>
+        )}
+        {full && service === 'junk' && (
+          <>
+            <AddressAccess side="pickup" e={e} title="Pickup location" addressLabel="Pickup address" />
+            <Field
+              id="itemDetails"
+              label="What needs to go?"
+              error={err('itemDetails')}
+              className="sm:col-span-2"
+              hint="List the items and roughly how many, e.g. 1 sofa, 2 mattresses, 10 boxes."
+            >
+              <textarea {...describe('itemDetails', e, true)} rows={3} className={`${inputClass} resize-y py-3.5`} />
             </Field>
-            <MoveInventory
-              value={inventory}
-              onChange={setInventory}
-              name={name}
-              moveDate={moveDate}
-              errors={{ inventory: err('inventory'), assembly: err('assembly') }}
-            />
           </>
         )}
         {full && service === 'delivery' && (
@@ -310,19 +420,29 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
             <textarea {...describe('itemDetails', e, true)} rows={3} className={`${inputClass} resize-y py-3.5`} />
           </Field>
         )}
+        {full && service && (
+          <Field id="urgency" label="How soon do you need this?" error={err('urgency')}>
+            <select {...describe('urgency', e)} defaultValue="" className={selectClass}>
+              <option value="">Select…</option>
+              {urgencyOptions.map((o) => (
+                <option key={o}>{o}</option>
+              ))}
+            </select>
+          </Field>
+        )}
 
         <Field
           id="description"
-          label={t && full ? t.desc : 'Short description of your request'}
+          label={labour ? 'What do you need moved?' : t && full ? t.desc : 'Short description of your request'}
           error={err('description')}
-          hint={t && full ? t.descHint : undefined}
-          optional={fullMoving}
+          hint={labour ? 'List the main items, roughly how many boxes, and anything heavy or awkward.' : t && full ? t.descHint : undefined}
+          optional={descOptional}
           className="sm:col-span-2"
         >
-          <textarea {...describe('description', e, Boolean(t && full))} rows={fullMoving ? 3 : full ? 5 : 3} className={`${inputClass} resize-y py-3.5`} />
+          <textarea {...describe('description', e, Boolean(labour || (t && full)))} rows={withInventory ? 3 : full ? 5 : 3} className={`${inputClass} resize-y py-3.5`} />
         </Field>
 
-        {full && (service === 'moving' || service === 'delivery') && (
+        {full && service && service !== 'tasks' && (
           <div className="rounded-2xl border border-dashed border-[#d9cec7] bg-cream/60 p-5 sm:col-span-2">
             <p className="text-[0.875rem] font-semibold">
               Photos <span className="font-normal text-muted">(optional)</span>
@@ -330,7 +450,9 @@ export function BookingForm({ variant = 'full', defaultService }: { variant?: 'f
             <p className="mt-1 text-[0.875rem] text-muted">
               {service === 'moving'
                 ? 'Photos of large or awkward items and tight access help us quote accurately.'
-                : 'Photos of the item(s) help us bring the right vehicle and equipment.'}
+                : service === 'junk'
+                  ? 'Photos of everything that needs to go help us give you a flat price up front.'
+                  : 'Photos of the item(s) help us bring the right vehicle and equipment.'}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <label className={buttonClass('outline-dark', 'min-h-11 cursor-pointer px-5 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-red')}>

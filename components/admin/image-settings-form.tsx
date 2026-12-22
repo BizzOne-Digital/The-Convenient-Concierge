@@ -6,13 +6,16 @@ import { saveImageSettingsAction } from '@/app/admin/actions'
 import { AdminForm, SubmitButton } from './ui'
 import { LocalImageField } from './local-image-field'
 
-type Slots = { homepageHeroImageUrl: string; movingImageUrl: string; deliveryImageUrl: string; tasksImageUrl: string; aboutImageUrl: string }
+type Slots = { homepageHeroImageUrl: string; movingImageUrl: string; deliveryImageUrl: string; tasksImageUrl: string; aboutImageUrl: string; labourImageUrl: string; officeImageUrl: string; junkImageUrl: string }
 
 const slotMeta: { key: keyof Slots; label: string; hint: string; aspect: string }[] = [
   { key: 'homepageHeroImageUrl', label: 'Homepage hero', hint: 'Wide landscape, at least 2000px wide', aspect: 'aspect-[16/7]' },
   { key: 'movingImageUrl', label: 'Moving service', hint: 'Landscape, at least 1200px wide', aspect: 'aspect-[16/11]' },
   { key: 'deliveryImageUrl', label: 'Pick-up & Delivery service', hint: 'Landscape, at least 1200px wide', aspect: 'aspect-[16/11]' },
   { key: 'tasksImageUrl', label: 'Tasks & Errands service', hint: 'Landscape, at least 1200px wide', aspect: 'aspect-[16/11]' },
+  { key: 'labourImageUrl', label: 'Labour-only moving service', hint: 'Landscape, at least 1200px wide', aspect: 'aspect-[16/11]' },
+  { key: 'officeImageUrl', label: 'Office moving service', hint: 'Landscape, at least 1200px wide', aspect: 'aspect-[16/11]' },
+  { key: 'junkImageUrl', label: 'Junk removal service', hint: 'Landscape, at least 1200px wide', aspect: 'aspect-[16/11]' },
   { key: 'aboutImageUrl', label: 'About / Why choose us', hint: 'Portrait or square, warm lifestyle photo', aspect: 'aspect-[4/5]' },
 ]
 

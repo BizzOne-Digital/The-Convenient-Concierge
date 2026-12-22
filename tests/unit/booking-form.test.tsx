@@ -12,6 +12,8 @@ describe('BookingForm', () => {
     render(<BookingForm variant="full" />)
     expect(screen.queryByLabelText('Pickup address')).toBeNull()
     fireEvent.click(screen.getByLabelText('Moving'))
+    expect(screen.queryByLabelText('Pickup address')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Type of move'), { target: { value: 'new-address' } })
     for (const label of ['Preferred moving date', 'Pickup address', 'Destination address', 'Packing requirements']) expect(screen.getByLabelText(label)).toBeTruthy()
     expect(screen.getAllByLabelText('Stairs or elevator')).toHaveLength(2)
     expect(screen.getAllByLabelText('Parking and carrying distance')).toHaveLength(2)
@@ -23,8 +25,35 @@ describe('BookingForm', () => {
     expect(screen.getByLabelText(/Add photos/).getAttribute('multiple')).not.toBeNull()
   })
 
+  it('same-building moves ask for one building address and both units; labour-only asks only where the crew works', () => {
+    render(<BookingForm variant="full" defaultMoveType="same-building" />)
+    expect(screen.getByLabelText('Building address').getAttribute('name')).toBe('pickupAddress')
+    expect(screen.getByLabelText('Current unit or floor').getAttribute('name')).toBe('pickupFloor')
+    expect(screen.getByLabelText('New unit or floor').getAttribute('name')).toBe('destinationFloor')
+    expect(document.querySelector('[name=destinationAddress]')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Moving inventory' })).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Type of move'), { target: { value: 'load' } })
+    expect(document.querySelectorAll('[name=pickupAddress]')).toHaveLength(1)
+    expect(document.querySelector('[name=destinationAddress]')).toBeNull()
+    expect(screen.queryByLabelText('Packing requirements')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Moving inventory' })).toBeNull()
+    expect(screen.getByLabelText('What do you need moved?')).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Type of move'), { target: { value: 'unload' } })
+    expect(document.querySelector('[name=pickupAddress]')).toBeNull()
+    expect(document.querySelector('[name=destinationAddress]')).not.toBeNull()
+  })
+
+  it('junk removal asks what needs to go, with photos and urgency', () => {
+    render(<BookingForm variant="full" defaultService="junk" />)
+    for (const label of ['Pickup address', 'What needs to go?', 'How soon do you need this?']) expect(screen.getByLabelText(label)).toBeTruthy()
+    expect(screen.getByLabelText(/Add photos/)).toBeTruthy()
+    expect(screen.queryByLabelText('Destination address')).toBeNull()
+  })
+
   it('asks for floor and elevator booking only when relevant', () => {
-    render(<BookingForm variant="full" defaultService="moving" />)
+    render(<BookingForm variant="full" defaultMoveType="new-address" />)
     const [pickupAccess] = screen.getAllByLabelText('Stairs or elevator')
     expect(screen.queryByLabelText(/Floor or flights/)).toBeNull()
     fireEvent.change(pickupAccess!, { target: { value: 'Elevator available' } })
@@ -33,7 +62,7 @@ describe('BookingForm', () => {
   })
 
   it('builds the inventory, totals items and boxes separately, and keeps entries when a room is closed', () => {
-    render(<BookingForm variant="full" defaultService="moving" />)
+    render(<BookingForm variant="full" defaultMoveType="new-address" />)
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Doe' } })
     expect(screen.getByText(/For Jane Doe/)).toBeTruthy()
 

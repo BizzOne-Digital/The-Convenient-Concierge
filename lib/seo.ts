@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { areaSummary, business, serviceAreas, services } from '@/lib/content'
+import { allServices, areaSummary, business, serviceAreas } from '@/lib/content'
 
 export const absoluteUrl = (path = '/') => new URL(path, business.siteUrl).toString()
 
@@ -58,7 +58,7 @@ export function localBusinessJsonLd(phone: string, email: string) {
     hasOfferCatalog: {
       '@type': 'OfferCatalog',
       name: 'Concierge services',
-      itemListElement: services.map((s) => ({
+      itemListElement: allServices.map((s) => ({
         '@type': 'Offer',
         itemOffered: { '@type': 'Service', name: s.name, url: absoluteUrl(`/services/${s.slug}`) },
       })),
@@ -67,7 +67,7 @@ export function localBusinessJsonLd(phone: string, email: string) {
 }
 
 export function serviceJsonLd(slug: string) {
-  const s = services.find((x) => x.slug === slug)
+  const s = allServices.find((x) => x.slug === slug)
   if (!s) return null
   return {
     '@context': 'https://schema.org',

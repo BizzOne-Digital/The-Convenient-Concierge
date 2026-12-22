@@ -12,7 +12,7 @@ import {
   testimonialSchema,
   type FieldErrors,
 } from '@/lib/validations'
-import { BlogPost, BookingInquiry, bookingStatuses, FAQ, SiteSettings, StoredUpload, Testimonial } from '@/models'
+import { BlogPost, BookingInquiry, bookingStatuses, trackedStatuses, FAQ, SiteSettings, StoredUpload, Testimonial, imageSettingKeys } from '@/models'
 
 export type Result = { ok: true; id?: string } | { ok: false; error: string; errors?: FieldErrors }
 const invalid = (errors: FieldErrors): Result => ({ ok: false, error: 'Please correct the highlighted fields.', errors })
@@ -32,7 +32,8 @@ export async function getDashboardStats() {
     total: byStatus.reduce((a, r) => a + r.n, 0),
     new: count('new'),
     contacted: count('contacted'),
-    inProgress: count('in-progress'),
+    quoted: count('quoted'),
+    booked: count('booked') + count('in-progress'),
     completed: count('completed'),
     archived: count('archived'),
     posts,
@@ -48,8 +49,10 @@ export async function updateBookingStatus(id: string, input: { status?: unknown 
   if (typeof input.status !== 'string' || !(bookingStatuses as readonly string[]).includes(input.status))
     return { ok: false, error: 'Invalid status.' }
   await connectDB()
-  // Only `status` is ever written, whatever else the caller sends.
+  // Only `status` (and the first time a pipeline stage was reached) is ever written, whatever else the caller sends.
   const res = await BookingInquiry.updateOne({ _id }, { $set: { status: input.status } })
+  if (res.matchedCount && (trackedStatuses as readonly string[]).includes(input.status))
+    await BookingInquiry.updateOne({ _id, [`${input.status}At`]: null }, { $set: { [`${input.status}At`]: new Date() } })
   return res.matchedCount ? { ok: true } : { ok: false, error: 'Request not found.' }
 }
 
@@ -199,8 +202,8 @@ export async function updateImageSettings(input: unknown): Promise<Result> {
   const next = parsed.data
   await connectDB()
   const before = await SiteSettings.findOne({ key: 'site' }).lean()
-  const oldUrls = [before?.homepageHeroImageUrl, before?.movingImageUrl, before?.deliveryImageUrl, before?.tasksImageUrl, before?.aboutImageUrl, ...(before?.galleryImageUrls ?? [])]
-  const newUrls = [next.homepageHeroImageUrl, next.movingImageUrl, next.deliveryImageUrl, next.tasksImageUrl, next.aboutImageUrl, ...next.galleryImageUrls]
+  const oldUrls = [...imageSettingKeys.map((k) => before?.[k]), ...(before?.galleryImageUrls ?? [])]
+  const newUrls = [...imageSettingKeys.map((k) => next[k]), ...next.galleryImageUrls]
   try {
     await SiteSettings.updateOne({ key: 'site' }, { $set: next }, { upsert: true })
   } catch {

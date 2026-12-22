@@ -19,6 +19,8 @@ export function Panel({ children, className = '' }: { children: ReactNode; class
 const statusStyles: Record<string, string> = {
   new: 'bg-red text-white',
   contacted: 'bg-amber-100 text-amber-900',
+  quoted: 'bg-violet-100 text-violet-900',
+  booked: 'bg-sky-100 text-sky-900',
   'in-progress': 'bg-sky-100 text-sky-900',
   completed: 'bg-emerald-100 text-emerald-900',
   archived: 'bg-stone-200 text-stone-700',

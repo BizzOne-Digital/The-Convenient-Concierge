@@ -10,7 +10,7 @@ import { multipart, setupTestDb } from '../helpers/db'
 setupTestDb()
 
 const human = () => String(Date.now() - 20_000)
-const valid = { name: 'Jane Doe', email: 'jane@example.com', phone: '647-555-0100', serviceType: 'tasks', pickupAddress: 'Liberty Village', description: 'Weekly grocery run from Loblaws, please.' }
+const valid = { name: 'Jane Doe', email: 'jane@example.com', phone: '647-555-0100', serviceType: 'tasks', urgency: 'Flexible', pickupAddress: 'Liberty Village', description: 'Weekly grocery run from Loblaws, please.' }
 const post = (fields: Record<string, string | Blob | Blob[]>, ip = '10.0.0.1') =>
   submitBooking(new Request('http://localhost/api/bookings', multipart({ startedAt: human(), company: '', ...fields }, { 'x-forwarded-for': ip })))
 
@@ -30,7 +30,7 @@ describe('POST /api/bookings', () => {
     const json = await res.json()
     expect(res.status).toBe(422)
     expect(json.errors.email).toBeTruthy()
-    expect(json.errors.destinationAddress).toBeTruthy()
+    expect(json.errors.moveType).toBeTruthy()
     expect(await BookingInquiry.countDocuments()).toBe(0)
   })
 
@@ -50,6 +50,7 @@ describe('POST /api/bookings', () => {
   const move = {
     ...valid,
     serviceType: 'moving',
+    moveType: 'new-address',
     form: 'full',
     description: '',
     preferredDate: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10),
@@ -89,6 +90,8 @@ describe('POST /api/bookings', () => {
       packing: move.packing,
       assembly: 'yes',
       attachmentUrl: '',
+      moveType: 'new-address',
+      urgency: 'Flexible',
     })
     expect(saved?.inventory).toMatchObject({ boxes: 20, bins: 2, wardrobeBoxes: 1, rooms: [{ room: 'Bedroom 1', items: [{ name: 'Queen bed', qty: 1, assembly: true }] }, { room: 'Living room' }] })
     const rows = Object.fromEntries(inquiryDetails(saved as never))
@@ -103,8 +106,23 @@ describe('POST /api/bookings', () => {
     expect(await StoredUpload.countDocuments({ folder: 'bookings' })).toBe(0)
   })
 
+  it('stores a same-building move with one address and both units, and labour-only jobs without stale fields', async () => {
+    const same = { ...move, moveType: 'same-building', destinationAddress: '9 Stale Rd', destinationAccess: '', destinationParking: '', pickupFloor: 'Unit 1204', destinationFloor: 'Unit 307', source: 'google' }
+    expect((await post(same, '10.0.0.4')).status).toBe(200)
+    const saved = await BookingInquiry.findOne({ moveType: 'same-building' }).lean()
+    expect(saved).toMatchObject({ destinationAddress: '', pickupFloor: 'Unit 1204', destinationFloor: 'Unit 307', source: 'google' })
+    const rows = Object.fromEntries(inquiryDetails(saved as never))
+    expect(rows['Building address']).toBe('1 King St W')
+    expect(rows['New unit / floor']).toBe('Floor/flights: Unit 307')
+
+    const load = { ...valid, form: 'full', serviceType: 'moving', moveType: 'load', preferredDate: move.preferredDate, pickupAddress: '1 King St W', pickupAccess: 'Stairs only', pickupParking: 'Not sure yet', destinationAddress: '9 Stale Rd', packing: 'Not sure yet', inventory: move.inventory, description: 'Load my 16 ft U-Haul' }
+    expect((await post(load, '10.0.0.5')).status).toBe(200)
+    const crew = await BookingInquiry.findOne({ moveType: 'load' }).lean()
+    expect(crew).toMatchObject({ destinationAddress: '', packing: '', inventory: null })
+  })
+
   it('accepts optional photos with delivery requests', async () => {
-    const res = await post({ ...valid, serviceType: 'delivery', form: 'full', pickupAddress: 'IKEA Etobicoke', destinationAddress: '2 Queen St W', itemDetails: 'Wardrobe', photos: [png()] }, '10.0.0.3')
+    const res = await post({ ...valid, serviceType: 'delivery', form: 'full', description: '', pickupAddress: 'IKEA Etobicoke', destinationAddress: '2 Queen St W', itemDetails: 'Wardrobe', photos: [png()] }, '10.0.0.3')
     expect(res.status).toBe(200)
     expect((await BookingInquiry.findOne().lean())?.photoUrls).toHaveLength(1)
   })

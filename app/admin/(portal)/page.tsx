@@ -17,7 +17,8 @@ export default async function AdminDashboard() {
   const cards = [
     { label: 'Total requests', value: stats.total, href: '/admin/bookings' },
     { label: 'New', value: stats.new, href: '/admin/bookings?status=new', accent: true },
-    { label: 'In progress', value: stats.inProgress, href: '/admin/bookings?status=in-progress' },
+    { label: 'Quoted', value: stats.quoted, href: '/admin/bookings?status=quoted' },
+    { label: 'Booked', value: stats.booked, href: '/admin/bookings?status=booked' },
     { label: 'Completed', value: stats.completed, href: '/admin/bookings?status=completed' },
   ]
   const content = [
@@ -28,7 +29,7 @@ export default async function AdminDashboard() {
   return (
     <>
       <PageHeader title="Overview" description="A snapshot of booking requests and published content." />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {cards.map((c) => (
           <Link key={c.label} href={c.href} className={`rounded-2xl border p-5 transition-shadow hover:shadow-card ${c.accent ? 'border-red bg-red text-white' : 'border-[#e8e0da] bg-white'}`}>
             <p className={`text-sm ${c.accent ? 'text-white/80' : 'text-muted'}`}>{c.label}</p>

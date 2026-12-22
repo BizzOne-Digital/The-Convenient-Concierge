@@ -1,15 +1,21 @@
 import Image from 'next/image'
 import { CityRoutes } from '@/components/ui/city-routes'
+import { business } from '@/lib/content'
 
 const TAGLINE = 'Life gets busy. Let us handle the details.'
 
-// Total length in ms. Must match the CSS timeline in globals.css: --splash-out (6s) + iris delay (0.15s) + iris (0.9s).
-const TOTAL_MS = 7100
+// Total length in ms. Must match the CSS timeline in globals.css: --splash-out (2.6s) + iris delay (0.15s) + iris (0.7s).
+const TOTAL_MS = 3450
 const SKIP_FADE_MS = 400
 
-// Runs before first paint: shows the splash once per session, never for reduced-motion users or without JS.
+// First-touch traffic source for inquiry reporting: a category only (utm_source, ad click id or referrer site), never a URL.
+// Kept in sessionStorage and sent with the quote form.
+const SOURCE = `try{if(!sessionStorage.getItem('tcc-src')){var q=new URLSearchParams(location.search),u=q.get('utm_source'),h='';try{h=document.referrer?new URL(document.referrer).hostname:''}catch(e){}var s=u?u.toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,40):q.get('gclid')?'google-ads':q.get('fbclid')?'facebook':!h||h===location.hostname?'direct':/(^|\\.)google\\./.test(h)?'google':/(^|\\.)bing\\./.test(h)?'bing':/facebook\\.|(^|\\.)fb\\./.test(h)?'facebook':/instagram\\./.test(h)?'instagram':'referral';sessionStorage.setItem('tcc-src',s)}}catch(e){}`
+
+// Runs before first paint: shows the splash once per session, never for reduced-motion users, without JS,
+// or on the quote and contact pages (those show their form straight away).
 // Click, tap or Escape skips it with a short fade; it removes itself after the sequence.
-const SCRIPT = `(function(){try{var d=document.documentElement;if(sessionStorage.getItem('tcc-splash')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;sessionStorage.setItem('tcc-splash','1');d.dataset.splash='on';var done=function(){d.dataset.splash='done';delete d.dataset.splashSkip};var skip=function(){if(d.dataset.splash!=='on'||d.dataset.splashSkip)return;d.dataset.splashSkip='';setTimeout(done,${SKIP_FADE_MS})};setTimeout(done,${TOTAL_MS});addEventListener('keydown',function(e){if(e.key==='Escape')skip()});document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#tcc-splash'))skip()})}catch(e){}})()`
+const SCRIPT = `${SOURCE};(function(){try{var d=document.documentElement;if(sessionStorage.getItem('tcc-splash')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;sessionStorage.setItem('tcc-splash','1');if(/^\\/(booking|contact)(\\/|$)/.test(location.pathname))return;d.dataset.splash='on';var done=function(){d.dataset.splash='done';delete d.dataset.splashSkip};var skip=function(){if(d.dataset.splash!=='on'||d.dataset.splashSkip)return;d.dataset.splashSkip='';setTimeout(done,${SKIP_FADE_MS})};setTimeout(done,${TOTAL_MS});addEventListener('keydown',function(e){if(e.key==='Escape')skip()});document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#tcc-splash'))skip()})}catch(e){}})()`
 
 const ticks = Array.from({ length: 12 }, (_, i) => i * 30)
 
@@ -18,10 +24,20 @@ export function Splash() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: SCRIPT }} />
-      <div id="tcc-splash" aria-hidden className="grain">
+      <div id="tcc-splash" className="grain">
         <CityRoutes tone="dark" className="splash-grid" />
 
-        <div className="splash-stage">
+        {/* Usable from the first frame: tapping either one also skips the intro. */}
+        <div className="splash-actions">
+          <a href={`tel:+1${business.phone.replace(/\D/g, '')}`} className="splash-action">
+            Call {business.phone}
+          </a>
+          <a href="/booking" className="splash-action splash-action-primary">
+            Request a Quote
+          </a>
+        </div>
+
+        <div className="splash-stage" aria-hidden>
           <svg className="splash-clock" viewBox="0 0 200 200" fill="none">
             <circle cx="100" cy="100" r="78" stroke="rgb(255 255 255 / 0.06)" strokeWidth="1" />
             {ticks.map((a, i) => (
@@ -61,15 +77,15 @@ export function Splash() {
           </p>
         </div>
 
-        <div className="splash-meta">
+        <div className="splash-meta" aria-hidden>
           <span>Moving · Deliveries · Tasks &amp; Errands</span>
           <span className="splash-skip">Tap or click to skip</span>
           <span className="splash-count" />
         </div>
-        <div className="splash-progress">
+        <div className="splash-progress" aria-hidden>
           <span />
         </div>
-        <div className="splash-ring" />
+        <div className="splash-ring" aria-hidden />
       </div>
     </>
   )

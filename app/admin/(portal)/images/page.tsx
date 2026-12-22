@@ -21,6 +21,9 @@ export default async function AdminImages() {
           deliveryImageUrl: s?.deliveryImageUrl ?? '',
           tasksImageUrl: s?.tasksImageUrl ?? '',
           aboutImageUrl: s?.aboutImageUrl ?? '',
+          labourImageUrl: s?.labourImageUrl ?? '',
+          officeImageUrl: s?.officeImageUrl ?? '',
+          junkImageUrl: s?.junkImageUrl ?? '',
         }}
         gallery={s?.galleryImageUrls ?? []}
       />

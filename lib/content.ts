@@ -32,7 +32,7 @@ export const serviceAreas = [
 /** One consistent summary of the service area (client-confirmed 2026-11-13: all of Mississauga plus the surrounding GTA). */
 export const areaSummary = 'Toronto, Etobicoke, Mississauga and the surrounding GTA'
 
-export const serviceTypes = ['moving', 'delivery', 'tasks'] as const
+export const serviceTypes = ['moving', 'delivery', 'tasks', 'junk'] as const
 export type ServiceType = (typeof serviceTypes)[number]
 
 export type Service = {
@@ -40,11 +40,27 @@ export type Service = {
   slug: string
   name: string
   shortName: string
-  icon: 'moving' | 'delivery' | 'tasks'
+  icon: 'moving' | 'delivery' | 'tasks' | 'junk' | 'office' | 'labour'
+  /** Hero eyebrow and two-part title (second part in red). */
+  eyebrow: string
+  heroTitle: [string, string]
+  /** Main button target; defaults to the booking form for this service type. */
+  ctaHref?: string
+  /** Extra content sections shown under the service list. */
+  sections?: { heading: string; body: string }[]
+  rates?: { title: string; intro: string; rows: { crew: string; rate: string; minimum: string }[] }
+  /** Replaces the default "no fixed prices" line in the sidebar. */
+  priceNote?: string
+  /** Shortcuts to the most-asked-for jobs, shown near the top of the page. */
+  quickLinks?: { href: string; label: string }[]
+  /** Blog posts whose slug contains this word are linked from this page (and back). */
+  articleKeyword?: string
   summary: string
   /** Hero paragraph on the service page, when it differs from the shared summary. */
   heroLead?: string
-  intro: string
+  intro?: string
+  /** Client-authored page: skip the bullet list, repeat the CTA after the last section. */
+  hideList?: boolean
   items: string[]
   /** Short labels for the services overview, when an item is too long to scan. */
   highlights?: string[]
@@ -67,13 +83,23 @@ export const services: Service[] = [
     name: 'Moving',
     shortName: 'Moving',
     icon: 'moving',
+    eyebrow: 'Moving services',
+    heroTitle: ['Moving, ', 'minus the stress.'],
+    quickLinks: [
+      { href: '/booking?service=moving&move=new-address', label: 'Small and single-item moves' },
+      { href: '/booking?service=moving&move=same-building', label: 'Same-building condo moves' },
+      { href: '/services/labour-only-moving', label: 'Labour only: we load your truck' },
+      { href: '/services/office-moving', label: 'Office moves' },
+      { href: '/services/junk-removal', label: 'Junk removal' },
+    ],
     summary:
       'Toronto moving services for homes, condos, apartments and offices. From small and single-item moves to full relocations, we load, unload, wrap and protect your furniture, and take care of assembly and disassembly.',
     intro:
-      "Whether you're moving a house, condo, apartment or office, we handle the heavy lifting. As condo movers and small movers in Toronto and Etobicoke, we wrap and protect your furniture, take it apart and put it back together, and move appliances and heavy items. Need movers without a truck? Our movers-only service covers loading and unloading. We also handle storage moves, furniture staging for real-estate brokerages and junk removal.",
+      "Whether you're moving a house, condo, apartment or office, we handle the heavy lifting. As condo movers and small movers in Toronto and Etobicoke, we wrap and protect your furniture, take it apart and put it back together, and move appliances and heavy items. Need movers without a truck? Our movers-only service covers loading and unloading. We also handle storage moves, furniture staging for real-estate brokerages and junk removal. We're based in High Park and serve Toronto and the GTA.",
     items: [
       'Residential, condo and apartment moves',
       'Small moves and single-item moves',
+      'Same-building moves between units or floors',
       'Movers-only services, including loading and unloading',
       'Furniture wrapping and protection',
       'Furniture assembly and disassembly',
@@ -103,10 +129,17 @@ export const services: Service[] = [
     name: 'Pick-up & Delivery',
     shortName: 'Delivery',
     icon: 'delivery',
+    eyebrow: 'Pick-up & delivery',
+    heroTitle: ['We pick it up. ', 'We bring it to you.'],
+    quickLinks: [
+      { href: '/booking?service=delivery', label: 'Single-item delivery' },
+      { href: '/booking?service=delivery', label: 'Facebook Marketplace pickup' },
+      { href: '/booking?service=delivery', label: 'IKEA and store pickups' },
+    ],
     summary:
       "Furniture pickup and delivery across Toronto and the GTA. We collect Facebook Marketplace finds, IKEA and retail purchases, appliances and large, bulky items you can't easily move yourself, and handle corporate and event deliveries.",
     intro:
-      "Bought something that won't fit in your car? The Convenient Concierge picks up furniture, appliances and other large or bulky items from Facebook Marketplace sellers, IKEA, big-box and curbside retail stores, and delivers them to your home or office across Toronto and the GTA. It's the simple way to get Facebook Marketplace delivery in Toronto without borrowing a truck.",
+      "Bought something that won't fit in your car? The Convenient Concierge picks up furniture, appliances and other large or bulky items from Facebook Marketplace sellers, IKEA, big-box and curbside retail stores, and delivers them to your home or office across Toronto and the GTA. It's the simple way to get Facebook Marketplace delivery in Toronto without borrowing a truck. We're based in High Park and serve Toronto and the GTA.",
     items: [
       'Furniture pickup and delivery',
       'Facebook Marketplace purchases',
@@ -143,6 +176,8 @@ export const services: Service[] = [
     name: 'Tasks & Errands',
     shortName: 'Tasks & Errands',
     icon: 'tasks',
+    eyebrow: 'Tasks & errands concierge',
+    heroTitle: ['Tasks & Errands Services in Toronto – ', 'Let Us Take Care of Your To-Do List'],
     summary:
       'From shopping and grocery runs to gift purchases and everyday errands, we take care of the tasks that fill up your day.',
     // Client-supplied wording: keep verbatim.
@@ -177,8 +212,175 @@ export const services: Service[] = [
   },
 ]
 
-export const getService = (slug: string) => services.find((s) => s.slug === slug)
-export const serviceByType = (type: string) => services.find((s) => s.type === type)
+/** Focused pages for the jobs customers search for most. Linked from the menu and the main service pages. */
+export const moreServices: Service[] = [
+  {
+    type: 'moving',
+    slug: 'labour-only-moving',
+    name: 'Labour-Only Moving',
+    shortName: 'Labour only',
+    icon: 'labour',
+    eyebrow: 'Movers without a truck',
+    heroTitle: ['Labour-Only Movers ', 'in Toronto & the GTA'],
+    ctaHref: '/booking?service=moving&move=load',
+    // Client-supplied wording (2026-12): keep verbatim.
+    summary:
+      "Need movers without a truck? The Convenient Concierge provides the crew for the heavy lifting. Hire us to load or unload a rental truck, move between units in the same building, or move furniture around your home or office. If the job needs a truck or container, you arrange it. We're based in High Park and serve Toronto and the GTA.",
+    hideList: true,
+    items: ['Rental truck loading and unloading', 'Portable storage container loading', 'Same-building condo and apartment moves', 'In-home furniture moving', 'Labour-only office moves'],
+    rates: {
+      title: 'Labour-only moving rates',
+      intro: 'A two-hour minimum applies to all labour-only moves, regardless of crew size. Rates are in CAD, plus HST. A truck is not included.',
+      rows: [
+        { crew: '2 movers', rate: '$100/hour', minimum: '$200 + HST' },
+        { crew: '3 movers', rate: '$140/hour', minimum: '$280 + HST' },
+        { crew: '4 movers', rate: '$180/hour', minimum: '$360 + HST' },
+      ],
+    },
+    priceNote: 'From $100/hour + HST for two movers. Two-hour minimum. A truck is not included.',
+    sections: [
+      {
+        heading: 'Rental truck loading and unloading',
+        body: "Already rented a U-Haul or another moving truck? Book a crew to load it, unload it, or help at both ends. We can also load or unload a portable storage container you've arranged.",
+      },
+      {
+        heading: 'Same-building condo and apartment moves',
+        body: "Moving to another unit in the same building? We can move your furniture and boxes between units or floors. You don't need to rent a truck for an in-building move.",
+      },
+      {
+        heading: 'In-home furniture moving and heavy lifting',
+        body: "You don't need a full move to book a crew. We can carry a glider upstairs, move a bar fridge to the basement, shift a sofa into another room, or clear furniture before flooring work or a renovation.",
+      },
+      {
+        heading: 'Labour-only office moves',
+        body: 'Hire a crew to move desks, chairs, and office furniture between rooms or floors without booking a truck or a full office relocation.',
+      },
+      {
+        heading: 'Book a labour-only moving crew',
+        body: "Tell us your preferred date, where you need the crew, and what you'd like moved. If you're not sure whether to book two, three, or four movers, we can help you choose.",
+      },
+    ],
+    cta: 'Request a Labour-Only Quote',
+    cardCta: 'Explore Labour-Only Moving',
+    images: [
+      { src: '/images/services/moving-team.jpg', alt: 'Two movers carefully carrying a wrapped armchair through a bright home' },
+      { src: '/images/services/moving-boxes.jpg', alt: 'Packed moving boxes, a rolled rug and a floor lamp ready in an empty room' },
+    ],
+    seo: {
+      title: 'Toronto Labour-Only Movers',
+      description:
+        'Hire movers without a truck in Toronto and the GTA for rental truck loading, same-building moves, and furniture moving. From $100/hour + HST. Two-hour minimum.',
+    },
+    listHeading: 'What a labour-only crew can do',
+    related: { slug: 'moving', label: 'Need a truck as well? See our full moving services' },
+  },
+  {
+    type: 'moving',
+    slug: 'office-moving',
+    name: 'Office Moving',
+    shortName: 'Office moves',
+    icon: 'office',
+    eyebrow: 'Office moving',
+    heroTitle: ['Office moves, ', 'planned around your business.'],
+    ctaHref: '/contact',
+    summary:
+      'Office relocations, room-to-room and floor-to-floor moves across Toronto and the GTA. We dismantle and reassemble workstations, coordinate building access and keep your team working.',
+    intro:
+      "Moving an office is about more than furniture. We plan the move with you, coordinate with your building, and take desks and workstations apart and put them back together so your team can get back to work. We're based in High Park and serve Toronto and the GTA.",
+    items: [
+      'Full office relocations',
+      'Room-to-room and floor-to-floor moves',
+      'Workstation dismantling and reassembly',
+      'Desks, chairs, filing cabinets and boardroom furniture',
+      'Building access, elevator and loading dock coordination',
+      'Equipment reconnected as agreed',
+    ],
+    sections: [
+      {
+        heading: 'Start with a walkthrough',
+        body: 'Every office is different. We walk through the space with you, note what is moving, check access at both ends and agree the timing before we quote.',
+      },
+      {
+        heading: 'Building access, handled',
+        body: 'We coordinate elevator bookings, loading docks and certificates of insurance with property management at both buildings, so the move runs on schedule.',
+      },
+      {
+        heading: 'Equipment and IT',
+        body: 'We disconnect, move and reconnect equipment as agreed with you. Your IT team or provider handles networks, servers and software.',
+      },
+    ],
+    priceNote: 'Every office is different. We quote after a walkthrough.',
+    articleKeyword: 'office',
+    cta: 'Request an office walkthrough',
+    cardCta: 'Explore Office Moving',
+    images: [
+      { src: '/images/services/moving-boxes.jpg', alt: 'Packed moving boxes ready to move' },
+      { src: '/images/services/moving-team.jpg', alt: 'Two movers carefully carrying wrapped furniture' },
+    ],
+    seo: {
+      title: 'Office Movers in Toronto',
+      description:
+        'Office relocations and floor-to-floor moves in Toronto and the GTA. Workstation dismantling and reassembly, and building access coordination. Book a walkthrough.',
+    },
+    listHeading: 'Our office moving services',
+    related: { slug: 'labour-only-moving', label: 'Only need a crew to move furniture between floors? See labour-only moving' },
+  },
+  {
+    type: 'junk',
+    slug: 'junk-removal',
+    name: 'Junk Removal',
+    shortName: 'Junk removal',
+    icon: 'junk',
+    eyebrow: 'Junk removal',
+    heroTitle: ['Junk removal, ', 'without the hassle.'],
+    summary:
+      'Furniture removal, downsizing and office clear-outs across Toronto and the GTA. Send photos and we quote a flat price up front.',
+    intro:
+      "Clearing out an old sofa, downsizing a home or emptying an office? Send us photos and a few details and we'll quote a flat price up front. We donate or recycle what we can. We're based in High Park and serve Toronto and the GTA.",
+    items: [
+      'Furniture removal',
+      'Mattress and appliance removal',
+      'Downsizing and estate clear-outs',
+      'Office and storage clear-outs',
+      'Items donated or recycled where possible',
+    ],
+    sections: [
+      {
+        heading: 'How it works',
+        body: 'Tell us what needs to go, roughly how many items, where they are and how we get to them, and when you need it done. Photos help us quote accurately. We confirm a flat price before we book.',
+      },
+      {
+        heading: 'Same-day and next-day pickups',
+        body: 'Same-day and next-day removal is often possible, subject to availability.',
+      },
+      {
+        heading: 'What we cannot take',
+        body: 'We do not take hazardous waste, chemicals, paint, fuel or similar materials. If you have an unusual item, mention it in your request and we will confirm before booking.',
+      },
+    ],
+    priceNote: 'A flat price quoted up front, based on your photos and details.',
+    cta: 'Request a Junk Removal Quote',
+    cardCta: 'Explore Junk Removal',
+    images: [
+      { src: '/images/services/moving-boxes.jpg', alt: 'Boxes and household items ready to be cleared' },
+      { src: '/images/services/moving-team.jpg', alt: 'Two movers carrying furniture' },
+    ],
+    seo: {
+      title: 'Junk Removal in Toronto',
+      description:
+        'Furniture removal, downsizing and office clear-outs in Toronto and the GTA. Flat price quoted up front. We donate or recycle what we can.',
+    },
+    listHeading: 'What we remove',
+    related: { slug: 'moving', label: 'Moving as well? See our Toronto moving services' },
+  },
+]
+
+export const allServices = [...services, ...moreServices]
+/** One entry per bookable service type, in form order. */
+export const bookableServices = serviceTypes.map((t) => allServices.find((s) => s.type === t)!)
+
+export const getService = (slug: string) => allServices.find((s) => s.slug === slug)
+export const serviceByType = (type: string) => bookableServices.find((s) => s.type === type)
 
 export const organisations = [
   'Recipe Unlimited Corporation',
@@ -286,6 +488,6 @@ export const defaultFaqs = [
   {
     question: 'Do you publish fixed service prices?',
     answer:
-      'No. Every request is different, so we do not publish fixed prices. Send us the details of what you need and we will contact you with a quote.',
+      'Labour-only moves have published hourly rates: see our Labour-Only Moving page. Junk removal is quoted at a flat price up front. Other requests vary, so send us the details and we will contact you with a quote.',
   },
 ]

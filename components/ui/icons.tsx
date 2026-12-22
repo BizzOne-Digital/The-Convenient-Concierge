@@ -1,8 +1,8 @@
-import { ClipboardCheck, House, Truck, type LucideProps } from 'lucide-react'
+import { Building2, ClipboardCheck, HandHelping, House, Trash2, Truck, type LucideProps } from 'lucide-react'
 import { business, type Service } from '@/lib/content'
 
 export function ServiceIcon({ icon, ...props }: { icon: Service['icon'] } & LucideProps) {
-  const Icon = icon === 'moving' ? House : icon === 'delivery' ? Truck : ClipboardCheck
+  const Icon = { moving: House, delivery: Truck, tasks: ClipboardCheck, junk: Trash2, office: Building2, labour: HandHelping }[icon]
   return <Icon aria-hidden strokeWidth={1.75} {...props} />
 }
 

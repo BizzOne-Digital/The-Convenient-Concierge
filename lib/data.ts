@@ -10,7 +10,21 @@ export const defaultImages = {
   deliveryImageUrl: '/images/services/delivery-handoff.jpg',
   tasksImageUrl: '/images/services/errands-shopping.jpg',
   aboutImageUrl: '/images/photos/couple-at-home.jpg',
+  labourImageUrl: '/images/services/moving-team.jpg',
+  officeImageUrl: '/images/services/moving-team.jpg',
+  junkImageUrl: '/images/services/moving-boxes.jpg',
 }
+
+/** Admin-managed photo for each service page, by slug. */
+export const serviceImage = (s: PublicSettings, slug: string) =>
+  ({
+    moving: s.movingImageUrl,
+    'pick-up-delivery': s.deliveryImageUrl,
+    'tasks-errands': s.tasksImageUrl,
+    'labour-only-moving': s.labourImageUrl,
+    'office-moving': s.officeImageUrl,
+    'junk-removal': s.junkImageUrl,
+  })[slug] ?? ''
 
 export type PublicSettings = typeof defaultImages & { contactPhone: string; contactEmail: string; galleryImageUrls: string[] }
 
@@ -36,6 +50,9 @@ export const getSiteSettings = cache(async (): Promise<PublicSettings> => {
     deliveryImageUrl: pickStr(s?.deliveryImageUrl, defaultImages.deliveryImageUrl),
     tasksImageUrl: pickStr(s?.tasksImageUrl, defaultImages.tasksImageUrl),
     aboutImageUrl: pickStr(s?.aboutImageUrl, defaultImages.aboutImageUrl),
+    labourImageUrl: pickStr(s?.labourImageUrl, defaultImages.labourImageUrl),
+    officeImageUrl: pickStr(s?.officeImageUrl, defaultImages.officeImageUrl),
+    junkImageUrl: pickStr(s?.junkImageUrl, defaultImages.junkImageUrl),
     galleryImageUrls: s?.galleryImageUrls ?? [],
   }
 })

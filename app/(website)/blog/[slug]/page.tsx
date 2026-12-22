@@ -6,7 +6,7 @@ import { BookingCTA } from '@/components/sections/booking-cta'
 import { JsonLd } from '@/components/ui/json-ld'
 import { SafeImage } from '@/components/ui/safe-image'
 import { Markdown } from '@/lib/markdown'
-import { business } from '@/lib/content'
+import { allServices, business } from '@/lib/content'
 import { getPublishedPost, getSiteSettings } from '@/lib/data'
 import { absoluteUrl, pageMetadata } from '@/lib/seo'
 
@@ -30,6 +30,7 @@ export default async function BlogPostPage({ params }: Props) {
   const post = await getPublishedPost((await params).slug)
   if (!post) notFound()
   const settings = await getSiteSettings()
+  const service = allServices.find((s) => s.articleKeyword && post.slug.includes(s.articleKeyword))
   const date = new Date(post.publishedAt).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })
   return (
     <>
@@ -67,6 +68,15 @@ export default async function BlogPostPage({ params }: Props) {
           <div className="prose-tcc">
             <Markdown source={post.content} />
           </div>
+          {service && (
+            <aside className="mt-14 rounded-[18px] border border-line bg-paper p-6 sm:p-8">
+              <p className="font-semibold">{service.name} with The Convenient Concierge</p>
+              <p className="mt-2 text-muted">{service.summary}</p>
+              <Link href={`/services/${service.slug}`} className="mt-4 inline-flex min-h-11 items-center font-semibold text-red underline-offset-4 hover:underline">
+                See our {service.name.toLowerCase()} service
+              </Link>
+            </aside>
+          )}
           <Link href="/blog" className="mt-16 inline-flex items-center gap-2 font-semibold text-red">
             <ArrowLeft aria-hidden className="size-4" /> All articles
           </Link>

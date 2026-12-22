@@ -67,7 +67,7 @@ export function PageHero({
         <p className="rise text-eyebrow eyebrow-rule text-red-warm" style={{ ['--d' as string]: 80 }}>
           {eyebrow}
         </p>
-        <h1 className="rise mt-6 max-w-4xl text-h1" style={{ ['--d' as string]: 160 }}>
+        <h1 className="rise mt-6 max-w-4xl text-h1 [overflow-wrap:anywhere]" style={{ ['--d' as string]: 160 }}>
           {title}
         </h1>
         {lead && (

@@ -82,7 +82,7 @@ describe('replacing and deleting images', () => {
   it('keeps referenced files and removes replaced ones after the update succeeds', async () => {
     const a = await saveUpload('pages', PNG, { mime: 'image/png', ext: 'png' })
     const b = await saveUpload('pages', JPEG, { mime: 'image/jpeg', ext: 'jpg' })
-    const empty = { movingImageUrl: '', deliveryImageUrl: '', tasksImageUrl: '', aboutImageUrl: '', galleryImageUrls: [] as string[] }
+    const empty = { movingImageUrl: '', deliveryImageUrl: '', tasksImageUrl: '', aboutImageUrl: '', labourImageUrl: '', officeImageUrl: '', junkImageUrl: '', galleryImageUrls: [] as string[] }
 
     expect((await updateImageSettings({ ...empty, homepageHeroImageUrl: a.url })).ok).toBe(true)
     expect(await deleteUploadIfUnreferenced(a.url)).toBe(false) // still referenced
@@ -96,7 +96,7 @@ describe('replacing and deleting images', () => {
 
   it('does not delete a file another record still uses', async () => {
     const a = await saveUpload('pages', PNG, { mime: 'image/png', ext: 'png' })
-    const empty = { deliveryImageUrl: '', tasksImageUrl: '', aboutImageUrl: '', galleryImageUrls: [] as string[] }
+    const empty = { deliveryImageUrl: '', tasksImageUrl: '', aboutImageUrl: '', labourImageUrl: '', officeImageUrl: '', junkImageUrl: '', galleryImageUrls: [] as string[] }
     await updateImageSettings({ ...empty, homepageHeroImageUrl: a.url, movingImageUrl: a.url })
     await updateImageSettings({ ...empty, homepageHeroImageUrl: '', movingImageUrl: a.url })
     expect(await StoredUpload.countDocuments({ filename: a.filename })).toBe(1)

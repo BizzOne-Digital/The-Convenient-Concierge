@@ -32,6 +32,8 @@ describe('booking validation', () => {
     ...base,
     form: 'full',
     serviceType: 'moving',
+    moveType: 'new-address',
+    urgency: 'Flexible',
     description: '',
     preferredDate: tomorrow,
     pickupAddress: '1 King St W',
@@ -46,11 +48,12 @@ describe('booking validation', () => {
   }
 
   it('requires the moving details for full moving requests, but not the free-text note', () => {
-    const r = bookingSchema.safeParse({ ...base, form: 'full', serviceType: 'moving', description: '' })
+    const r = bookingSchema.safeParse({ ...base, form: 'full', serviceType: 'moving', moveType: 'new-address', description: '' })
     expect(r.success).toBe(false)
     expect(new Set(r.error!.issues.map((i) => i.path[0]))).toEqual(
-      new Set(['preferredDate', 'pickupAddress', 'pickupAccess', 'pickupParking', 'destinationAddress', 'destinationAccess', 'destinationParking', 'packing', 'inventory', 'assembly']),
+      new Set(['urgency', 'preferredDate', 'pickupAddress', 'pickupAccess', 'pickupParking', 'destinationAddress', 'destinationAccess', 'destinationParking', 'packing', 'inventory', 'assembly']),
     )
+    expect(bookingSchema.safeParse({ ...base, form: 'full', serviceType: 'moving' }).error!.issues.map((i) => i.path[0])).toContain('moveType')
     const ok = bookingSchema.safeParse(move)
     expect(ok.success).toBe(true)
     expect(ok.data?.inventory.rooms[0]?.items[0]).toEqual({ name: 'Queen bed', qty: 1, assembly: true })
@@ -72,14 +75,45 @@ describe('booking validation', () => {
     expect(bookingSchema.safeParse({ ...move, inventory: noFlags, assemblyNotes: 'The IKEA wardrobe' }).success).toBe(true)
   })
 
-  it('requires a location for full tasks requests', () => {
-    const r = bookingSchema.safeParse({ ...base, form: 'full', serviceType: 'tasks' })
-    expect(r.error?.issues.map((i) => i.path[0])).toEqual(['pickupAddress'])
+  it('same-building moves need one building address and both units, not a destination address', () => {
+    const same = { ...move, moveType: 'same-building', destinationAddress: '', destinationAccess: '', destinationParking: '' }
+    expect(bookingSchema.safeParse(same).error?.issues.map((i) => i.path[0])).toEqual(['pickupFloor', 'destinationFloor'])
+    expect(bookingSchema.safeParse({ ...same, pickupFloor: 'Unit 1204', destinationFloor: 'Unit 307' }).success).toBe(true)
   })
 
-  it('requires item details for full delivery requests', () => {
-    const r = bookingSchema.safeParse({ ...base, form: 'full', serviceType: 'delivery', pickupAddress: 'A', destinationAddress: 'B' })
-    expect(r.error?.issues.map((i) => i.path[0])).toEqual(['itemDetails'])
+  it('labour-only moves ask only for where the crew works, plus what is moving', () => {
+    const crew = { ...base, form: 'full', serviceType: 'moving', urgency: 'Flexible', preferredDate: tomorrow, description: '' }
+    const at = (side: 'pickup' | 'destination') => ({ [`${side}Address`]: '1 King St W', [`${side}Access`]: 'Stairs only', [`${side}Parking`]: 'Not sure yet' })
+    expect(bookingSchema.safeParse({ ...crew, moveType: 'load', ...at('pickup') }).error?.issues.map((i) => i.path[0])).toEqual(['description'])
+    expect(bookingSchema.safeParse({ ...crew, moveType: 'load', ...at('pickup'), description: 'Load a 16 ft U-Haul, 1 bedroom' }).success).toBe(true)
+    expect(bookingSchema.safeParse({ ...crew, moveType: 'unload', ...at('destination'), description: 'Unload a 16 ft U-Haul' }).success).toBe(true)
+    expect(bookingSchema.safeParse({ ...crew, moveType: 'in-home', ...at('pickup'), description: 'Glider upstairs, bar fridge down' }).success).toBe(true)
+    expect(
+      bookingSchema.safeParse({ ...crew, moveType: 'load-unload', ...at('pickup'), description: 'Load and unload my truck' }).error?.issues.map((i) => i.path[0]),
+    ).toEqual(['destinationAddress', 'destinationAccess', 'destinationParking'])
+  })
+
+  it('requires a location and urgency for full tasks requests', () => {
+    const r = bookingSchema.safeParse({ ...base, form: 'full', serviceType: 'tasks' })
+    expect(r.error?.issues.map((i) => i.path[0])).toEqual(['urgency', 'pickupAddress'])
+  })
+
+  it('requires item details for full delivery requests, with the note optional', () => {
+    const d = { ...base, form: 'full', serviceType: 'delivery', urgency: 'Within a week', pickupAddress: 'A', destinationAddress: 'B', description: '' }
+    expect(bookingSchema.safeParse(d).error?.issues.map((i) => i.path[0])).toEqual(['itemDetails'])
+    expect(bookingSchema.safeParse({ ...d, itemDetails: 'One dresser' }).success).toBe(true)
+  })
+
+  it('junk removal needs the pickup, access and what needs to go', () => {
+    const j = { ...base, form: 'full', serviceType: 'junk', urgency: 'Same or next day (subject to availability)', description: '' }
+    expect(new Set(bookingSchema.safeParse(j).error?.issues.map((i) => i.path[0]))).toEqual(new Set(['pickupAddress', 'pickupAccess', 'pickupParking', 'itemDetails']))
+    expect(bookingSchema.safeParse({ ...j, pickupAddress: 'A', pickupAccess: 'Stairs only', pickupParking: 'Not sure yet', itemDetails: '1 sofa' }).success).toBe(true)
+  })
+
+  it('keeps only a safe source category', () => {
+    const q = { ...base, form: 'quick', serviceType: 'tasks' }
+    expect(bookingSchema.parse({ ...q, source: 'Google' }).source).toBe('google')
+    expect(bookingSchema.parse({ ...q, source: 'https://evil.example/?email=a@b.c' }).source).toBe('')
   })
 
   it('rejects bad email, phone, service, past dates and short descriptions', () => {
@@ -114,7 +148,7 @@ describe('admin allowlists', () => {
   })
 
   it('image settings only accept site-hosted image URLs', () => {
-    const ok = { homepageHeroImageUrl: '/api/uploads/pages/1700000000000-0123456789abcdef.webp', movingImageUrl: '', deliveryImageUrl: '/images/services/delivery-parcel.jpg', tasksImageUrl: '', aboutImageUrl: '', galleryImageUrls: [] }
+    const ok = { homepageHeroImageUrl: '/api/uploads/pages/1700000000000-0123456789abcdef.webp', movingImageUrl: '', deliveryImageUrl: '/images/services/delivery-parcel.jpg', tasksImageUrl: '', aboutImageUrl: '', labourImageUrl: '', officeImageUrl: '', junkImageUrl: '', galleryImageUrls: [] }
     expect(imageSettingsSchema.safeParse(ok).success).toBe(true)
     expect(imageSettingsSchema.safeParse({ ...ok, movingImageUrl: 'https://evil.example/x.png' }).success).toBe(false)
     expect(imageSettingsSchema.safeParse({ ...ok, movingImageUrl: 'javascript:alert(1)' }).success).toBe(false)

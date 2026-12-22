@@ -21,7 +21,26 @@ const preferredDate = z
   .refine((v) => v === '' || v >= new Date(Date.now() - 864e5).toISOString().slice(0, 10), 'Please choose a date in the future')
 
 export const packingOptions = ['Everything will be packed and ready', 'I would like help with packing', 'Not sure yet'] as const
-/** Photos per request (moving and delivery). Kept small: the whole request must fit in one 4 MB body. */
+/** What kind of move. Labour-only types send a crew to the customer's own truck, container or home. */
+export const moveTypes = {
+  'new-address': 'Move to a new address',
+  'same-building': 'Same-building move (unit to unit or floor to floor)',
+  load: 'Labour only: load my truck or container',
+  unload: 'Labour only: unload my truck or container',
+  'load-unload': 'Labour only: load and unload',
+  'in-home': 'Labour only: move items within my home or office',
+} as const
+export type MoveType = keyof typeof moveTypes
+/** Move types that need the room-by-room inventory and packing questions. */
+export const fullMoveTypes: readonly string[] = ['new-address', 'same-building']
+/** Where the crew works for each move type. */
+export const moveSides = (t: string) => ({
+  pickup: t !== 'unload',
+  destination: t === 'new-address' || t === 'unload' || t === 'load-unload',
+})
+export const urgencyOptions = ['Flexible', 'Within a week', 'Same or next day (subject to availability)'] as const
+
+/** Photos per request (moving, delivery and junk removal). Kept small: the whole request must fit in one 4 MB body. */
 export const MAX_PHOTOS = 5
 
 const choice = <T extends readonly [string, ...string[]]>(options: T) =>
@@ -51,6 +70,10 @@ export const bookingSchema = z
     email,
     phone,
     serviceType: z.enum(serviceTypes, { error: 'Please choose a service' }),
+    moveType: z.enum([...(Object.keys(moveTypes) as MoveType[]), ''], { error: 'Please choose the type of move' }).optional().default(''),
+    urgency: choice(urgencyOptions),
+    // First-touch traffic source category (e.g. google, facebook, direct). Never a full URL or anything personal.
+    source: z.string().trim().toLowerCase().max(40).regex(/^[a-z0-9._-]*$/).catch(''),
     preferredDate,
     pickupAddress: optionalText(300),
     destinationAddress: optionalText(300),
@@ -70,13 +93,20 @@ export const bookingSchema = z
     itemDetails: optionalText(2000),
     description: optionalText(4000),
   })
-  // A full moving request carries its detail in the dedicated fields, so the free-text note is optional there.
+  // Full moving, delivery and junk requests carry their detail in dedicated fields, so the free-text note is optional there.
+  // Labour-only moves have no inventory, so the note is where the customer says what is moving.
   // `when` keeps this check running even if other fields failed, so every error shows at once.
-  .refine((v) => (v.form === 'full' && v.serviceType === 'moving') || (typeof v.description === 'string' && v.description.length >= 10), {
+  .refine(
+    (v) =>
+      (v.form === 'full' &&
+        (v.serviceType === 'delivery' || v.serviceType === 'junk' || (v.serviceType === 'moving' && fullMoveTypes.includes(v.moveType)))) ||
+      (typeof v.description === 'string' && v.description.length >= 10),
+    {
     path: ['description'],
-    message: 'Please tell us a little more about your request (at least 10 characters)',
-    when: (p) => typeof (p.value as { description?: unknown })?.description === 'string',
-  })
+      message: 'Please tell us a little more about your request (at least 10 characters)',
+      when: (p) => typeof (p.value as { description?: unknown })?.description === 'string',
+    },
+  )
   .superRefine((v, ctx) => {
     const full = v.form === 'full'
     if (!full) return
@@ -84,22 +114,43 @@ export const bookingSchema = z
     const need = (field: keyof typeof v, message: string) => {
       if (!v[field]) issue(field, message)
     }
+    need('urgency', 'Please tell us how soon you need this')
     if (v.serviceType === 'moving') {
+      need('moveType', 'Please choose the type of move')
       need('preferredDate', 'Please choose your preferred moving date')
+      const t = v.moveType
+      const side = moveSides(t)
+      const same = t === 'same-building'
+      if (side.pickup) {
+        need('pickupAddress', same ? 'Please enter the building address' : t === 'new-address' ? 'Please enter the pickup address' : 'Please enter the address where you need the crew')
+        need('pickupAccess', 'Please tell us about stairs or elevator access')
+        need('pickupParking', 'Please tell us about parking')
+      }
+      if (side.destination) {
+        need('destinationAddress', t === 'unload' ? 'Please enter the address where you need the crew' : 'Please enter the destination address')
+        need('destinationAccess', 'Please tell us about stairs or elevator access at the destination')
+        need('destinationParking', 'Please tell us about parking at the destination')
+      }
+      if (same) {
+        need('pickupFloor', 'Please enter your current unit or floor')
+        need('destinationFloor', 'Please enter your new unit or floor')
+      }
+      if (fullMoveTypes.includes(t)) {
+        need('packing', 'Please choose a packing option')
+        // Unused rooms never block submission, but a move needs at least one thing to move.
+        const inv = v.inventory
+        if (!inv.rooms.some((r) => r.items.length) && !inv.boxes && !inv.bins && !inv.wardrobeBoxes)
+          issue('inventory', 'Please add at least one item, box or bin to your inventory')
+        need('assembly', 'Please tell us whether any items need disassembly or reassembly')
+        if (v.assembly === 'yes' && !inv.rooms.some((r) => r.items.some((i) => i.assembly)) && !v.assemblyNotes)
+          issue('assembly', 'Please tick the items that need disassembly or reassembly, or describe them')
+      }
+    }
+    if (v.serviceType === 'junk') {
       need('pickupAddress', 'Please enter the pickup address')
-      need('pickupAccess', 'Please tell us about stairs or elevator access at pickup')
-      need('pickupParking', 'Please tell us about parking at pickup')
-      need('destinationAddress', 'Please enter the destination address')
-      need('destinationAccess', 'Please tell us about stairs or elevator access at the destination')
-      need('destinationParking', 'Please tell us about parking at the destination')
-      need('packing', 'Please choose a packing option')
-      // Unused rooms never block submission, but a move needs at least one thing to move.
-      const inv = v.inventory
-      if (!inv.rooms.some((r) => r.items.length) && !inv.boxes && !inv.bins && !inv.wardrobeBoxes)
-        issue('inventory', 'Please add at least one item, box or bin to your inventory')
-      need('assembly', 'Please tell us whether any items need disassembly or reassembly')
-      if (v.assembly === 'yes' && !inv.rooms.some((r) => r.items.some((i) => i.assembly)) && !v.assemblyNotes)
-        issue('assembly', 'Please tick the items that need disassembly or reassembly, or describe them')
+      need('pickupAccess', 'Please tell us about stairs or elevator access')
+      need('pickupParking', 'Please tell us about parking')
+      need('itemDetails', 'Please tell us what needs to go')
     }
     if (v.serviceType === 'delivery') {
       need('pickupAddress', 'Please enter the pickup location')
@@ -191,6 +242,9 @@ export const imageSettingsSchema = z.strictObject({
   deliveryImageUrl: imageUrl,
   tasksImageUrl: imageUrl,
   aboutImageUrl: imageUrl,
+  labourImageUrl: imageUrl,
+  officeImageUrl: imageUrl,
+  junkImageUrl: imageUrl,
   galleryImageUrls: z.array(imageUrl.refine((v) => v !== '')).max(12),
 })
 

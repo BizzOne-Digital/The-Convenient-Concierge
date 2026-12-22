@@ -14,6 +14,9 @@ const FIELDS = [
   'email',
   'phone',
   'serviceType',
+  'moveType',
+  'urgency',
+  'source',
   'preferredDate',
   'pickupAddress',
   'destinationAddress',
@@ -67,8 +70,7 @@ export async function POST(req: Request) {
   const photos = fd.getAll('photos').filter((v): v is File => v instanceof File && v.size > 0)
   const files: { buf: Buffer; type: Sniffed }[] = []
   if (photos.length) {
-    if (parsed.data.serviceType !== 'moving' && parsed.data.serviceType !== 'delivery')
-      return fail(422, 'Photos are only accepted for moving and delivery requests.')
+    if (parsed.data.serviceType === 'tasks') return fail(422, 'Photos are only accepted for moving, delivery and junk removal requests.')
     if (photos.length > MAX_PHOTOS) return fail(422, `Please attach up to ${MAX_PHOTOS} photos.`, { photos: [`Up to ${MAX_PHOTOS} photos`] })
     for (const file of photos) {
       if (file.size > max) return fail(413, `Photos must be under ${Math.floor(max / 1024 / 1024)} MB in total.`, { photos: ['File is too large'] })

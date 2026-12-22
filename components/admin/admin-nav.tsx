@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { CircleHelp, Images, Inbox, LayoutDashboard, MessageSquareQuote, Newspaper, Settings } from 'lucide-react'
+import { ChartColumn, CircleHelp, Images, Inbox, LayoutDashboard, MessageSquareQuote, Newspaper, Settings } from 'lucide-react'
 
 const items = [
   { href: '/admin', label: 'Overview', Icon: LayoutDashboard },
   { href: '/admin/bookings', label: 'Booking requests', Icon: Inbox },
+  { href: '/admin/reports', label: 'Reports', Icon: ChartColumn },
   { href: '/admin/blog', label: 'Blog', Icon: Newspaper },
   { href: '/admin/faqs', label: 'FAQs', Icon: CircleHelp },
   { href: '/admin/testimonials', label: 'Testimonials', Icon: MessageSquareQuote },

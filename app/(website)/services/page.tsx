@@ -6,8 +6,8 @@ import { ButtonLink, ArrowLink } from '@/components/ui/button'
 import { ServiceIcon } from '@/components/ui/icons'
 import { Reveal } from '@/components/ui/reveal'
 import { SafeImage } from '@/components/ui/safe-image'
-import { about, services } from '@/lib/content'
-import { getSiteSettings } from '@/lib/data'
+import { about, allServices as services } from '@/lib/content'
+import { getSiteSettings, serviceImage } from '@/lib/data'
 import { pageMetadata } from '@/lib/seo'
 
 export const metadata = pageMetadata({
@@ -19,17 +19,16 @@ export const metadata = pageMetadata({
 
 export default async function ServicesPage() {
   const settings = await getSiteSettings()
-  const imageFor = { moving: settings.movingImageUrl, delivery: settings.deliveryImageUrl, tasks: settings.tasksImageUrl }
   return (
     <>
       <PageHero
         eyebrow="Our services"
         title={
           <>
-            Three services. <span className="em-red">One trusted concierge.</span>
+            Every job. <span className="em-red">One trusted concierge.</span>
           </>
         }
-        lead="The Convenient Concierge offers three types of services, serving corporate and residential clients. We will go anywhere to get you the items you need for work or home."
+        lead="Moving, labour-only crews, office moves, pick-up and delivery, junk removal, and tasks and errands for corporate and residential clients. We will go anywhere to get you the items you need for work or home."
         image="/images/photos/toronto-aerial-golden-hour.jpg"
         imagePosition="center 60%"
         crumbs={[{ name: 'Services', path: '/services' }]}
@@ -59,7 +58,7 @@ export default async function ServicesPage() {
               <div className="container-x grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
                 <Reveal className={`relative ${flip ? 'lg:order-2' : ''}`}>
                   <div className="relative aspect-[4/3.2] overflow-hidden rounded-[22px] bg-ink-2 shadow-lift">
-                    <SafeImage src={imageFor[s.type]} fallback={s.images[0]!.src} alt={s.images[0]!.alt} fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" />
+                    <SafeImage src={serviceImage(settings, s.slug) || s.images[0]!.src} fallback={s.images[0]!.src} alt={s.images[0]!.alt} fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" />
                   </div>
                   {s.images[1] && (
                     <div className={`absolute -bottom-8 hidden w-[42%] overflow-hidden rounded-2xl border-[6px] border-cream shadow-lift md:block ${flip ? '-left-6' : '-right-6'}`}>
@@ -92,7 +91,7 @@ export default async function ServicesPage() {
                     <ButtonLink href={`/services/${s.slug}`} variant="dark">
                       Explore {s.shortName}
                     </ButtonLink>
-                    <ArrowLink href={`/booking?service=${s.type}`}>{s.cta}</ArrowLink>
+                    <ArrowLink href={s.ctaHref ?? `/booking?service=${s.type}`}>{s.cta}</ArrowLink>
                   </div>
                 </Reveal>
               </div>

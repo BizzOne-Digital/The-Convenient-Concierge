@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarCheck, ChevronDown, MapPin, Menu, Phone, X } from 'lucide-react'
-import { navLinks, services } from '@/lib/content'
+import { allServices, navLinks } from '@/lib/content'
 import { ServiceIcon } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/button'
 
@@ -117,12 +117,12 @@ export function SiteHeader({ phone }: { phone: string }) {
                   </div>
                   <div
                     id="services-menu"
-                    className={`absolute left-1/2 top-full w-[26rem] -translate-x-1/2 pt-3 transition-[opacity,translate] duration-300 ease-[var(--ease-out-expo)] ${
+                    className={`absolute left-1/2 top-full w-[44rem] -translate-x-1/2 pt-3 transition-[opacity,translate] duration-300 ease-[var(--ease-out-expo)] ${
                       servicesOpen ? 'visible translate-y-0 opacity-100' : 'invisible -translate-y-1 opacity-0'
                     }`}
                   >
-                    <div className="overflow-hidden rounded-2xl bg-paper p-2 text-text shadow-lift ring-1 ring-black/5">
-                      {services.map((s) => (
+                    <div className="grid grid-cols-2 overflow-hidden rounded-2xl bg-paper p-2 text-text shadow-lift ring-1 ring-black/5">
+                      {allServices.map((s) => (
                         <Link
                           key={s.slug}
                           href={`/services/${s.slug}`}
@@ -139,7 +139,7 @@ export function SiteHeader({ phone }: { phone: string }) {
                       ))}
                       <Link
                         href="/services"
-                        className="mt-1 flex items-center justify-between rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink-2"
+                        className="col-span-2 mt-1 flex items-center justify-between rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink-2"
                       >
                         View all services
                         <ArrowRight aria-hidden className="size-4" />
@@ -209,7 +209,7 @@ export function SiteHeader({ phone }: { phone: string }) {
                 </Link>
                 {l.href === '/services' && (
                   <ul className="-mt-1 mb-4 grid gap-1">
-                    {services.map((s) => (
+                    {allServices.map((s) => (
                       <li key={s.slug}>
                         <Link href={`/services/${s.slug}`} className="flex items-center gap-3 py-1.5 text-[0.9375rem] text-white/70 hover:text-white">
                           <ServiceIcon icon={s.icon} className="size-4 text-red-warm" />

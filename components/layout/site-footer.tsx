@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Mail, MapPin, Phone } from 'lucide-react'
-import { navLinks, serviceAreas, services } from '@/lib/content'
+import { allServices, navLinks, serviceAreas } from '@/lib/content'
 import { ButtonLink } from '@/components/ui/button'
 import { CityRoutes } from '@/components/ui/city-routes'
 import { SocialLinks } from '@/components/ui/icons'
@@ -50,7 +50,7 @@ export function SiteFooter({ phone, email }: { phone: string; email: string }) {
           <div>
             <h2 className="text-eyebrow text-white/45">Services</h2>
             <ul className="mt-5 space-y-2.5">
-              {services.map((s) => (
+              {allServices.map((s) => (
                 <li key={s.slug}>
                   <Link href={`/services/${s.slug}`} className="text-[0.9375rem] text-white/75 transition-colors hover:text-white">
                     {s.name}
